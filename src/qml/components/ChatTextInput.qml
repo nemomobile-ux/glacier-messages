@@ -39,7 +39,7 @@ import Nemo.Controls
 Item {
     id: textArea
     width: parent.width
-    height: Theme.itemHeightLarge*2
+    height: inputFocusScope.height + sendBtn.height + Theme.itemSpacingSmall*2
 
     property alias text: textInput.text
 
@@ -52,7 +52,7 @@ Item {
     /* See comment on InverseMouseArea */
     FocusScope {
         id: inputFocusScope
-        height: Theme.itemHeightLarge
+        height: Math.max(Theme.itemHeightLarge, textInput.implicitHeight)
         width: parent.width-Theme.itemSpacingSmall*2
         anchors{
             top: parent.top
@@ -67,31 +67,8 @@ Item {
             height: parent.height
             width: parent.width
 
-            wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText
-
-            Rectangle{
-                width: parent.width
-                height: 1
-                color: Theme.accentColor
-                anchors{
-                    bottom: parent.bottom
-                }
-            }
-
-            Label{
-                text: qsTr("Type a message")
-                visible: (!textInput.focus && !inputFocusScope.focus) || textInput.text.lenght == 0
-            }
-
-            /*style: TextAreaStyle {
-                backgroundColor: Theme.fillDarkColor
-                font.pixelSize: Theme.fontSizeMedium
-                font.family: Theme.fontFamily
-                textColor: Theme.textColor
-                selectedTextColor: Theme.textColor
-                selectionColor: Theme.accentColor
-            }*/
+            placeholderText: qsTr("Type a message")
         }
     }
 

@@ -75,7 +75,6 @@ Page {
     TextField {
         id: targetEditor
         width: parent.width-Theme.itemSpacingLarge*2
-        height: Theme.itemHeightExtraLarge-Theme.itemSpacingLarge*2
 
         anchors{
             top: parent.top
