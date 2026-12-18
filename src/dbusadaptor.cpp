@@ -52,21 +52,28 @@ DBusAdaptor::DBusAdaptor(QQuickWindow* window)
     }
 }
 
+// A prestarted window (-p) is hidden: raise() alone does not show it
 void DBusAdaptor::showGroupsWindow()
 {
+    m_window->show();
     m_window->raise();
 }
 
+// The launcher calls this one, with the arguments of the desktop file
 void DBusAdaptor::showGroupsWindow(const QStringList& a)
 {
-    QMetaObject::invokeMethod(m_window, "startSMS", Q_ARG(QStringList, a));
+    Q_UNUSED(a);
+    QMetaObject::invokeMethod(m_window, "showGroupsList");
+    m_window->show();
     m_window->raise();
 }
 
 void DBusAdaptor::startConversation(const QString& localUid, const QString& remoteUid, bool show)
 {
-    QMetaObject::invokeMethod(m_window, "showConversation", Q_ARG(QVariant, localUid), Q_ARG(QVariant, remoteUid));
+    QMetaObject::invokeMethod(m_window, "showConversation", Q_ARG(QVariant, localUid), Q_ARG(QVariant, remoteUid),
+        Q_ARG(QVariant, show));
     if (show) {
+        m_window->show();
         m_window->raise();
     }
 }
@@ -74,5 +81,6 @@ void DBusAdaptor::startConversation(const QString& localUid, const QString& remo
 void DBusAdaptor::startSMS(const QString& phoneNumber)
 {
     QMetaObject::invokeMethod(m_window, "startSMS", Q_ARG(QVariant, phoneNumber));
+    m_window->show();
     m_window->raise();
 }
