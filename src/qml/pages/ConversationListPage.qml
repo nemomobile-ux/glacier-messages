@@ -45,6 +45,7 @@ Page {
 
         tools: [
             ToolButton{
+                id: newMessageButton
                 iconSource: "image://theme/user-plus"
                 onClicked: {
                     app.push(Qt.resolvedUrl("../pages/ConversationPage.qml"), {add : true});
