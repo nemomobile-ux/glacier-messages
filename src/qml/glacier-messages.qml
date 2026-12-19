@@ -37,8 +37,6 @@ import QtQuick.Window
 import Nemo
 import Nemo.Controls
 
-import QOfono
-
 import org.nemomobile.contacts 1.0
 import org.nemomobile.commhistory 1.0
 
@@ -56,23 +54,6 @@ ApplicationWindow {
     CommGroupManager {
         id: groupManager
         useBackgroundThread: true
-    }
-
-    OfonoManager {
-        id: manager
-    }
-
-    OfonoMessageManager{
-        id: messageManager
-        modemPath: manager.defaultModem
-        onMessageAdded: {
-            console.log("HELLO MESSAGE")
-            console.log(message)
-        }
-
-        Component.onCompleted: {
-            messageManager.sendMessage("+79962491221", "Hello nemo")
-        }
     }
 
     PeopleModel {
