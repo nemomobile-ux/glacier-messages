@@ -1,0 +1,71 @@
+# glacier-messages: the conversation list, a conversation, the new message page, portrait and landscape.
+# The app starts in a new home folder (prepare-home.sh) with four contacts and five conversations. Nothing is sent
+# over the network: a message written here only goes into the local history.
+js __window.width = 720
+js __window.height = 1440
+waitfor pageStack.depth >= 1 && !pageStack.busy 20000
+waitfor groupModel.rowCount() === 5 10000
+wait 1500
+shot 01-conversations
+
+# A conversation with incoming and outgoing messages
+# click finds only the first row of a list, so the steps take a row from the view. The rows are the conversations
+# of prepare-home.sh, the newest first: row 4 is +2547129913596.
+js __steps.item("cardListView").itemAtIndex(4).clicked()
+waitfor pageStack.depth === 2 && !pageStack.busy
+wait 1500
+shot 02-conversation
+click textInput
+wait 300
+shot 03-message-input-focused
+type See you there!
+wait 300
+shot 04-message-typed
+click sendBtn
+wait 1500
+shot 05-message-sent
+js pageStack.pop()
+waitfor pageStack.depth === 1 && !pageStack.busy
+
+# A long message that wraps, an unknown number
+# The conversation with +38591203849, row 2
+js __steps.item("cardListView").itemAtIndex(2).clicked()
+waitfor pageStack.depth === 2 && !pageStack.busy
+wait 1500
+shot 06-conversation-long-message
+js pageStack.pop()
+waitfor pageStack.depth === 1 && !pageStack.busy
+# The conversation with +420987654321, row 0
+js __steps.item("cardListView").itemAtIndex(0).clicked()
+waitfor pageStack.depth === 2 && !pageStack.busy
+wait 1500
+shot 07-conversation-unknown-number
+js pageStack.pop()
+waitfor pageStack.depth === 1 && !pageStack.busy
+
+# The new message page: empty, then with a number and a text
+click newMessageButton
+waitfor pageStack.depth === 2 && !pageStack.busy
+wait 1000
+shot 08-new-message
+click targetEditor
+type +420123456789
+click textInput
+type Hello
+wait 300
+shot 09-new-message-typed
+js pageStack.pop()
+waitfor pageStack.depth === 1 && !pageStack.busy
+
+# Landscape: the list and a conversation
+js __window.width = 1440
+js __window.height = 720
+wait 1500
+shot 10-landscape-conversations
+# The conversation with +2547129913596, row 4
+js __steps.item("cardListView").itemAtIndex(4).clicked()
+waitfor pageStack.depth === 2 && !pageStack.busy
+wait 1500
+shot 11-landscape-conversation
+js pageStack.pop()
+waitfor pageStack.depth === 1 && !pageStack.busy
