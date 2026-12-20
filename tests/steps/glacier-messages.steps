@@ -1,4 +1,5 @@
-# glacier-messages: the conversation list, a conversation, the new message page, portrait and landscape.
+# glacier-messages: the conversation list, a conversation, the new message page, portrait and landscape, and a
+# conversation opened for a number, as the SMS button of glacier-contacts does.
 # The app starts in a new home folder (prepare-home.sh) with four contacts and five conversations. Nothing is sent
 # over the network: a message written here only goes into the local history.
 js __window.width = 720
@@ -69,5 +70,31 @@ js __steps.item("cardListView").itemAtIndex(4).clicked()
 waitfor pageStack.depth === 2 && !pageStack.busy
 wait 1500
 shot 11-landscape-conversation
+js pageStack.pop()
+waitfor pageStack.depth === 1 && !pageStack.busy
+
+# The SMS button of glacier-contacts calls startSMS over D-Bus with the number of the contact
+js __window.width = 720
+js __window.height = 1440
+wait 1000
+# A number with a conversation opens it, also when the contact has the number in another format
+js app.startSMS("+254 712 991 3596")
+waitfor pageStack.depth === 2 && !pageStack.busy
+expect pageStack.currentItem.group !== null && pageStack.currentItem.group.remoteUids[0] === "+2547129913596"
+js pageStack.pop()
+waitfor pageStack.depth === 1 && !pageStack.busy
+# A new number opens a new conversation with the number filled in; the first message creates the conversation
+js app.startSMS("+420777123456")
+waitfor pageStack.depth === 2 && !pageStack.busy
+expect pageStack.currentItem.group === null && __steps.item("targetEditor").text === "+420777123456"
+wait 1000
+shot 12-new-conversation-for-number
+click textInput
+type Hello from the contacts
+click sendBtn
+waitfor pageStack.currentItem.group !== null
+expect groupModel.rowCount() === 6
+wait 1500
+shot 13-new-conversation-sent
 js pageStack.pop()
 waitfor pageStack.depth === 1 && !pageStack.busy
