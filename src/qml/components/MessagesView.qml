@@ -68,10 +68,11 @@ Item {
 
             clip: true
 
+            // The view is turned upside down, so left and right are swapped: sent messages go to the right
             anchors{
-                left: model.direction === CommHistory.Outbound ? undefined : parent.left
+                left: model.direction === CommHistory.Outbound ? parent.left : undefined
                 leftMargin: Theme.itemSpacingSmall
-                right: model.direction === CommHistory.Outbound ? parent.right : undefined
+                right: model.direction === CommHistory.Outbound ? undefined : parent.right
                 rightMargin: Theme.itemSpacingSmall
             }
 
@@ -85,8 +86,8 @@ Item {
                 rotation: 180
 
                 anchors {
-                    left: model.direction === CommHistory.Outbound ? undefined : parent.left
-                    right: model.direction === CommHistory.Outbound ? parent.right : undefined
+                    left: model.direction === CommHistory.Outbound ? parent.left : undefined
+                    right: model.direction === CommHistory.Outbound ? undefined : parent.right
                 }
 
                 NemoIcon{
@@ -120,7 +121,7 @@ Item {
                     id: messageText
                     text: model.freeText
                     width: messageLine.width - Theme.itemSpacingSmall*2
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: Text.Wrap
                     color: Theme.textColor
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeMedium
