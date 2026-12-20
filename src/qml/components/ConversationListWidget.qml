@@ -54,7 +54,7 @@ Item {
 
         delegate: ConversationListDelegate {
             onClicked: {
-                app.push(Qt.resolvedUrl("../pages/ConversationPage.qml"), { "group": model.group })
+                app.push(Qt.resolvedUrl("../pages/ConversationPage.qml"), { "group": groupManager.group(model.groupId) })
             }
         }
 

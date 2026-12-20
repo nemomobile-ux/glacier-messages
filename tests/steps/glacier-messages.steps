@@ -13,6 +13,8 @@ shot 01-conversations
 # of prepare-home.sh, the newest first: row 4 is +2547129913596.
 js __steps.item("cardListView").itemAtIndex(4).clicked()
 waitfor pageStack.depth === 2 && !pageStack.busy
+# The page needs the group object of the conversation, not a copy of its values
+expect typeof pageStack.currentItem.group.markAsRead === "function"
 wait 1500
 shot 02-conversation
 click textInput
