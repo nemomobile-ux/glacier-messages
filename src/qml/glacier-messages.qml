@@ -79,30 +79,37 @@ ApplicationWindow {
         }
     }
 
+    // The account of the phone messages: libcommhistory compares phone numbers and finds their contacts only for it
+    readonly property string phoneAccount: "/org/freedesktop/Telepathy/Account/ring/tel/account0"
+
+    // Without a group yet, the page starts a new conversation: the first message creates the group
     function showConversation(localUid, remoteUid, show)
     {
         var group = groupManager.findGroup(localUid, remoteUid)
-
-        if (!group) {
-            return
-        }
 
         if (pageStack.depth > 1) {
             pageStack.clear();
         }
 
-        if (!pageStack.currentPage) {
+        if (!pageStack.currentItem) {
             pageStack.push(Qt.resolvedUrl("pages/ConversationListPage.qml"))
         }
 
-        pageStack.push(Qt.resolvedUrl("pages/ConversationPage.qml"), { group: group, remoteUid: remoteUid })
+        pageStack.push(Qt.resolvedUrl("pages/ConversationPage.qml"),
+                       { group: group, localUid: localUid, remoteUid: remoteUid })
 
         app.raise()
     }
 
+    // DBusAdaptor::startSMS calls it, for example for the SMS button of glacier-contacts
+    function startSMS(phoneNumber)
+    {
+        showConversation(phoneAccount, phoneNumber, true)
+    }
+
     function showGroupsList()
     {
-        if (!pageStack.currentPage) {
+        if (!pageStack.currentItem) {
             pageStack.push(Qt.resolvedUrl("pages/ConversationListPage.qml"))
         } else if (pageStack.depth > 1) {
             pageStack.pop(null, true)

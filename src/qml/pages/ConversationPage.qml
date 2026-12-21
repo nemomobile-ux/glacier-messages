@@ -49,6 +49,8 @@ Page {
 
     property var group: null
     property QtObject person: group ? peopleModel.personById(group.contactId) : null
+    // The account and the number of a new conversation
+    property string localUid: app.phoneAccount
     property string remoteUid: ""
 
     headerTools:  HeaderToolsLayout {
@@ -83,6 +85,8 @@ Page {
             leftMargin: Theme.itemSpacingLarge
         }
 
+        visible: group === null
+        text: remoteUid
         inputMethodHints: Qt.ImhNoAutoUppercase
         placeholderText: qsTr("Phone number")
 
@@ -116,15 +120,17 @@ Page {
         width: parent.width
 
         onSendMessage: {
-            if (text.length < 1 && (targetEditor.length < 1)) {
+            var number = group ? group.remoteUids[0] : targetEditor.text
+            if (text.length < 1 || number.length < 1) {
                 return
             }
 
-            groupManager.createOutgoingMessageEvent(group.id, group.localUid, group.remoteUids[0], text, function(eventId) {
-                console.log("groupId" + group.id)
-                console.log("group.localUid" + group.localUid)
-                console.log("group.remoteUids[0]" + group.remoteUids[0])
-                console.log("eventId" + eventId)
+            // Group id -1: the manager finds the group of the number or creates it
+            groupManager.createOutgoingMessageEvent(group ? group.id : -1, group ? group.localUid : localUid, number,
+                                                    text, function(eventId) {
+                if (eventId < 0) {
+                    console.warn("Cannot save the message to " + number)
+                }
             })
             clear()
         }
@@ -139,7 +145,7 @@ Page {
 
     function _updateGroup() {
         if (group === null)
-            group = groupManager.findGroup(group.localUid, group.remoteUid)
+            group = groupManager.findGroup(localUid, targetEditor.text)
     }
 
     function markAsRead() {
