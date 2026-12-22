@@ -54,6 +54,8 @@ Page {
     property string localUid: app.phoneAccount
     property string remoteUid: ""
     property alias messageText: textArea.text
+    // The dialer opens tel: links on its dial pad, where the user confirms the call
+    readonly property string callUrl: group ? "tel:" + group.remoteUids[0].replace(/\s/g, "") : ""
 
     headerTools:  HeaderToolsLayout {
         id: hTools
@@ -65,9 +67,7 @@ Page {
                 id: callButton
                 iconSource: "image://theme/phone"
                 visible: group != null
-                onClicked: {
-                    callManager.dial(callManager.defaultProviderId, group.remoteUids[0])
-                }
+                onClicked: Qt.openUrlExternally(callUrl)
             }
         ]
     }
