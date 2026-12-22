@@ -31,31 +31,58 @@
 #ifndef MESSAGESHANDLER_H
 #define MESSAGESHANDLER_H
 
+#include <QDBusMessage>
+#include <QDBusVariant>
+#include <QHash>
 #include <QObject>
 #include <qofono-qt6/qofonomanager.h>
 #include <qofono-qt6/qofonomessagemanager.h>
 
 #include <CommHistory/event.h>
 #include <CommHistory/eventmodel.h>
-#include <CommHistory/group.h>
-#include <CommHistory/groupmodel.h>
+#include <CommHistory/groupmanager.h>
 
+// Receives SMS from oFono into the message history, and sends the SMS that glacier-messages wrote into it.
+// D-Bus: org.glacier.messagesd on the session bus, object /, method sendMessage(eventId, text).
 class MessagesHandler : public QObject {
     Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.glacier.messagesd")
 public:
     explicit MessagesHandler(QObject* parent = nullptr);
 
+public slots:
+    // Sends the outbound SMS event eventId of the history. The text must be the text of the event: the app may use
+    // another history database (its UI test does), and then the event id means another message here.
+    Q_SCRIPTABLE void sendMessage(int eventId, const QString& text);
+
+    void onIncomingMessage(const QString& message, const QVariantMap& info);
+    void onSendMessageComplete(bool success, const QString& path);
+    void onMessageStateChanged(const QString& path, const QString& state);
+
+protected:
+    // Hands the SMS to the modem; false without a modem. The unit test replaces it.
+    virtual bool startSending(const QString& number, const QString& text);
+
 private slots:
     void onModemsChanged(const QStringList& modems);
-    void onIncomingMessage(const QString& message, const QVariantMap& info);
+    void onMessagePropertyChanged(const QString& name, const QDBusVariant& value, const QDBusMessage& message);
 
 private:
-    int getGroupId(QString sender);
+    int getGroupId(const QString& sender);
+    void setEventStatus(int eventId, CommHistory::Event::EventStatus status);
+    void sendNext();
 
     QOfonoManager* m_ofonoManager;
     QList<QOfonoMessageManager*> m_messageManagers;
     CommHistory::EventModel* m_commhistoryEventModel;
-    CommHistory::GroupModel* m_groupModel;
+    CommHistory::GroupManager* m_groupManager;
+
+    // Events waiting for the modem. oFono answers SendMessage with the path of the message, but QOfono does not say
+    // which call the answer belongs to, so one message is sent at a time.
+    QList<CommHistory::Event> m_queue;
+    int m_sendingEventId;
+    // The oFono message path of each sent event, until oFono says it is sent or failed
+    QHash<QString, int> m_messagePaths;
 };
 
 #endif // MESSAGESHANDLER_H

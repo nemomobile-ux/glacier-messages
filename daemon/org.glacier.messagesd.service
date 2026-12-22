@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.glacier.messagesd
+Exec=/usr/bin/messagesd
+SystemdService=messagesd.service

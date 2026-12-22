@@ -121,16 +121,19 @@ Page {
 
         onSendMessage: {
             var number = group ? group.remoteUids[0] : targetEditor.text
-            if (text.length < 1 || number.length < 1) {
+            var messageText = text
+            if (messageText.length < 1 || number.length < 1) {
                 return
             }
 
-            // Group id -1: the manager finds the group of the number or creates it
+            // Group id -1: the manager finds the group of the number or creates it. messagesd sends the saved message.
             groupManager.createOutgoingMessageEvent(group ? group.id : -1, group ? group.localUid : localUid, number,
-                                                    text, function(eventId) {
+                                                    messageText, function(eventId) {
                 if (eventId < 0) {
                     console.warn("Cannot save the message to " + number)
+                    return
                 }
+                messagesDaemon.sendMessage(eventId, messageText)
             })
             clear()
         }

@@ -34,6 +34,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Window
 
+import Nemo.DBus 2.0
+
 import Nemo
 import Nemo.Controls
 
@@ -76,6 +78,18 @@ ApplicationWindow {
             }
 
             return c
+        }
+    }
+
+    // messagesd sends the SMS through oFono and sets the status of the message
+    DBusInterface {
+        id: messagesDaemon
+        service: "org.glacier.messagesd"
+        path: "/"
+        iface: "org.glacier.messagesd"
+
+        function sendMessage(eventId, text) {
+            typedCall("sendMessage", [ { "type": "i", "value": eventId }, { "type": "s", "value": text } ])
         }
     }
 
