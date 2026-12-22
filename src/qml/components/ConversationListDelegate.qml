@@ -36,6 +36,8 @@ import QtQuick.Controls
 import Nemo
 import Nemo.Controls
 
+import org.nemomobile.contacts 1.0
+
 ListViewItemWithActions {
     id: converstationListDelegate
     icon: getAvatar()
@@ -45,21 +47,7 @@ ListViewItemWithActions {
 
     clip: true
 
-    property QtObject person: null
-    property int contactId: model.contactIds.length > 0 ? model.contactIds[0] : -1
-
-    Connections {
-        target: person ? null : peopleModel
-        function onRowsInserted() { updatePerson() }
-        function onModelReset() { updatePerson() }
-    }
-
-    Component.onCompleted: updatePerson()
-    onContactIdChanged: updatePerson()
-
-    function updatePerson() {
-        person = peopleModel.personById(model.contactIds[0])
-    }
+    property Person person: app.personByPhoneNumber(model.remoteUids[0])
 
     actions: [
         ActionButton{
@@ -102,13 +90,13 @@ ListViewItemWithActions {
 
     function getAvatar() {
         var av_source;
-        if (model.person == null || model.person.avatarPath == "image://theme/user" || model.person.avatarPath == "image://theme/icon-m-telephony-contact-avatar")
+        if (person == null || person.avatarPath == "image://theme/user" || person.avatarPath == "image://theme/icon-m-telephony-contact-avatar")
         {
             av_source = "image://theme/user"
         }
         else
         {
-            av_source = model.person.avatarPath
+            av_source = person.avatarPath
         }
         return av_source;
     }

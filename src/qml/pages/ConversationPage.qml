@@ -37,6 +37,7 @@ import Nemo
 import Nemo.Controls
 
 import org.nemomobile.commhistory 1.0
+import org.nemomobile.contacts 1.0
 
 import "../components"
 
@@ -48,7 +49,7 @@ Page {
     id: conversationPage
 
     property var group: null
-    property QtObject person: group ? peopleModel.personById(group.contactId) : null
+    property Person person: app.personByPhoneNumber(group ? group.remoteUids[0] : targetEditor.text)
     // The account and the number of a new conversation
     property string localUid: app.phoneAccount
     property string remoteUid: ""
@@ -74,8 +75,8 @@ Page {
         markAsRead()
     }
 
-    TextField {
-        id: targetEditor
+    Column {
+        id: targetArea
         width: parent.width-Theme.itemSpacingLarge*2
 
         anchors{
@@ -86,10 +87,48 @@ Page {
         }
 
         visible: group === null
-        text: remoteUid
-        inputMethodHints: Qt.ImhNoAutoUppercase
-        placeholderText: qsTr("Phone number")
 
+        TextField {
+            id: targetEditor
+            width: parent.width
+            text: remoteUid
+            inputMethodHints: Qt.ImhNoAutoUppercase
+            placeholderText: qsTr("Phone number")
+        }
+
+        // The contact of the number in the To field
+        Label {
+            id: targetName
+            leftPadding: targetEditor.leftPadding
+            text: person ? person.displayLabel : ""
+            visible: person !== null
+        }
+
+        // Contacts whose name or number contains the text of the To field
+        ListView {
+            id: contactSuggestions
+            width: parent.width
+            height: Math.min(count, 3) * Theme.itemHeightLarge
+            clip: true
+            visible: person === null && targetEditor.activeFocus && targetEditor.text.length > 0
+
+            model: PeopleModel {
+                filterType: PeopleModel.FilterNone
+                filterPattern: contactSuggestions.visible ? targetEditor.text : ""
+                requiredProperty: PeopleModel.PhoneNumberRequired
+                searchableProperty: PeopleModel.PhoneNumberSearchable
+            }
+
+            delegate: ListViewItemWithActions {
+                width: contactSuggestions.width
+                height: Theme.itemHeightLarge
+                label: model.displayLabel
+                description: model.phoneNumbers[0]
+                icon: "image://theme/user"
+                showNext: false
+                onClicked: targetEditor.text = model.phoneNumbers[0]
+            }
+        }
     }
 
     CommConversationModel {
@@ -101,7 +140,7 @@ Page {
     MessagesView {
         id: messagesView
         anchors {
-            top: targetEditor.visible ? targetEditor.bottom :  parent.top
+            top: targetArea.visible ? targetArea.bottom :  parent.top
             bottom: textArea.top
             left: parent.left;
             right: parent.right

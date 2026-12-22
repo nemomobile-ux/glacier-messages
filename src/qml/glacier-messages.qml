@@ -58,6 +58,17 @@ ApplicationWindow {
 
     PeopleModel {
         id: peopleModel
+        // The contacts cache keeps the numbers of all contacts then, so personByPhoneNumber finds them at once
+        requiredProperty: PeopleModel.PhoneNumberRequired
+    }
+
+    // The contact of a phone number, or null. libcontacts compares the numbers, so +420 777 123 456 and 777123456
+    // find the same contact. A binding that calls it updates when the number of contacts changes.
+    function personByPhoneNumber(phoneNumber) {
+        if (peopleModel.count === 0 || !phoneNumber) {
+            return null
+        }
+        return peopleModel.personByPhoneNumber(phoneNumber, false)
     }
 
     CommHistoryService {
