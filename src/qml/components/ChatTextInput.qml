@@ -53,11 +53,11 @@ Item {
     FocusScope {
         id: inputFocusScope
         height: Math.max(Theme.itemHeightLarge, textInput.implicitHeight)
-        width: parent.width-Theme.itemSpacingSmall*2
+        width: parent.width-Theme.itemSpacingLarge*2
         anchors{
             top: parent.top
             left: parent.left
-            leftMargin: Theme.itemSpacingSmall
+            leftMargin: Theme.itemSpacingLarge
         }
         y: 8
 
@@ -89,7 +89,7 @@ Item {
         id: sendBtn
         anchors{
             right: parent.right
-            rightMargin: Theme.itemSpacingSmall
+            rightMargin: Theme.itemSpacingLarge
             top: inputFocusScope.bottom
             topMargin: Theme.itemSpacingSmall
         }

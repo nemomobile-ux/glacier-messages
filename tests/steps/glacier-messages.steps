@@ -57,6 +57,9 @@ click textInput
 type Hello
 wait 300
 shot 09-new-message-typed
+# The message input lines up with the number field: the same left and right edges
+expect __steps.item("textInput").mapToItem(null, 0, 0).x === __steps.item("targetEditor").mapToItem(null, 0, 0).x
+expect __steps.item("textInput").width === __steps.item("targetEditor").width
 js pageStack.pop()
 waitfor pageStack.depth === 1 && !pageStack.busy
 
