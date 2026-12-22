@@ -52,6 +52,7 @@ Page {
     // The account and the number of a new conversation
     property string localUid: app.phoneAccount
     property string remoteUid: ""
+    property alias messageText: textArea.text
 
     headerTools:  HeaderToolsLayout {
         id: hTools

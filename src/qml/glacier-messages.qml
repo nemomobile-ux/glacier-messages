@@ -101,10 +101,13 @@ ApplicationWindow {
         app.raise()
     }
 
-    // DBusAdaptor::startSMS calls it, for example for the SMS button of glacier-contacts
-    function startSMS(phoneNumber)
+    // DBusAdaptor::startSMS and sms: links call it; the text of a link goes into the message field
+    function startSMS(phoneNumber, text)
     {
         showConversation(phoneAccount, phoneNumber, true)
+        if (text) {
+            pageStack.currentItem.messageText = text
+        }
     }
 
     function showGroupsList()

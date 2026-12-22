@@ -1,4 +1,5 @@
 find_package(Qt6 COMPONENTS QuickTest REQUIRED)
 
 add_subdirectory(ut_messagesview)
+add_subdirectory(ut_smsurl)
 add_subdirectory(steps)

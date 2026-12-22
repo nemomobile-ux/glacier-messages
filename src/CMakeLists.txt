@@ -1,10 +1,12 @@
 set(SRC 
     main.cpp
     dbusadaptor.cpp
+    smsurl.cpp
 )
 
 set(HEADERS
-    dbusadaptor.h)
+    dbusadaptor.h
+    smsurl.h)
 
 if(NOT QML_DEBUG)
     qt_add_resources(RESOURCES qml/glacier-messages.qrc)
