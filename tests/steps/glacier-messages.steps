@@ -59,6 +59,8 @@ waitfor pageStack.depth === 2 && !pageStack.busy
 wait 1000
 shot 08-new-message
 click targetEditor
+# The To field asks for the phone keyboard (Maliit shows its digits layout)
+expect __steps.item("targetEditor").inputMethodHints === Qt.ImhDialableCharactersOnly
 # The To field offers the contacts whose name or number contains the text
 type Oli
 waitfor __steps.item("contactSuggestions").count === 1

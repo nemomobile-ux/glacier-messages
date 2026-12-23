@@ -92,7 +92,7 @@ Page {
             id: targetEditor
             width: parent.width
             text: remoteUid
-            inputMethodHints: Qt.ImhNoAutoUppercase
+            inputMethodHints: Qt.ImhDialableCharactersOnly
             placeholderText: qsTr("Phone number")
         }
 
