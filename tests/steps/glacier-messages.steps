@@ -1,6 +1,6 @@
 # glacier-messages: the conversation list, a conversation, the new message page, portrait and landscape, and a
 # conversation opened for a number, as the SMS button of glacier-contacts does. Numbers of contacts show their names.
-# The app starts in a new home folder (prepare-home.sh) with four contacts and six conversations. Nothing is sent
+# The app starts in a new home folder (prepare-home.sh) with five contacts and six conversations. Nothing is sent
 # over the network: a message written here only goes into the local history.
 js __window.width = 720
 js __window.height = 1440
@@ -69,7 +69,7 @@ type Oli
 waitfor __steps.item("contactSuggestions").count === 1
 wait 300
 shot 08a-new-message-suggestions
-js __steps.item("contactSuggestions").itemAtIndex(0).clicked()
+js __steps.item("contactSuggestions").itemAtIndex(0).numbers.itemAt(0).clicked()
 expect __steps.item("targetEditor").text === "+44 77009304498"
 waitfor __steps.item("targetName").text === "Oliver Smith"
 wait 300
@@ -153,5 +153,28 @@ waitfor __steps.item("messagesView").model.rowCount() >= 26
 wait 1500
 shot 15-conversation-message-sent
 expect (function(numbers) { console.log("Visible messages, from the top down: " + numbers); return numbers.length > 2 && numbers[numbers.length - 1] === 31 && numbers.every(function(n, i) { return i === 0 || n === numbers[i - 1] + 1 }) })((function() { var view = __steps.item("messagesView"); var area = view.mapToItem(null, 0, 0, view.width, view.height); var found = []; function walk(item) { for (var i = 0; i < item.children.length; i++) { var child = item.children[i]; var match = child.visible ? /^Message (\d+)$/.exec(child.text) : null; if (match) { var box = child.mapToItem(null, 0, 0, child.width, child.height); if (box.y >= area.y - 1 && box.y + box.height <= area.y + area.height + 1) found.push([box.y, Number(match[1])]) } if (child.visible) walk(child) } } walk(view); found.sort(function(a, b) { return a[0] - b[0] }); return found.map(function(f) { return f[1] }) })())
+js pageStack.pop()
+waitfor pageStack.depth === 1 && !pageStack.busy
+
+# A contact with several numbers: the To field offers one row per number, with its type, and the message goes to the
+# chosen one. Helena Svensson has a mobile, a home and a work number.
+click newMessageButton
+waitfor pageStack.depth === 2 && !pageStack.busy
+click targetEditor
+type Helena
+waitfor __steps.item("contactSuggestions").contentHeight === 3 * Theme.itemHeightLarge
+expect __steps.item("contactSuggestions").itemAtIndex(0).numbers.itemAt(1).description === "Home: +46 8 555 012 34"
+wait 300
+shot 16-new-message-contact-numbers
+js __steps.item("contactSuggestions").itemAtIndex(0).numbers.itemAt(1).clicked()
+expect __steps.item("targetEditor").text === "+46 8 555 012 34"
+waitfor __steps.item("targetName").text === "Helena Svensson"
+click textInput
+type Hello at home
+click sendBtn
+waitfor pageStack.currentItem.group !== null
+expect pageStack.currentItem.group.remoteUids[0].replace(/\s/g, "") === "+46855501234"
+wait 1500
+shot 17-new-message-second-number-sent
 js pageStack.pop()
 waitfor pageStack.depth === 1 && !pageStack.busy
