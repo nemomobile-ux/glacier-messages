@@ -60,6 +60,8 @@ Page {
     headerTools:  HeaderToolsLayout {
         id: hTools
         title: person ? person.displayLabel : (group ? group.remoteUids[0] : remoteUid)
+        // A contact with several numbers: which of them the conversation uses
+        subtitle: group && person && person.phoneDetails.length > 1 ? numberLabel(group.remoteUids[0]) : ""
         showBackButton: true;
 
         tools: [
@@ -219,6 +221,18 @@ Page {
             return qsTr("Work")
         }
         return ""
+    }
+
+    // "Home: +46 8 555 012 34": the number of the contact as the address book has it, with its type
+    function numberLabel(number) {
+        const digits = number.replace(/[^+0-9]/g, "")
+        for (let i = 0; i < person.phoneDetails.length; i++) {
+            const detail = person.phoneDetails[i]
+            if (detail.number.replace(/[^+0-9]/g, "") === digits) {
+                return numberType(detail) === "" ? detail.number : numberType(detail) + ": " + detail.number
+            }
+        }
+        return number
     }
 
     function markAsRead() {
