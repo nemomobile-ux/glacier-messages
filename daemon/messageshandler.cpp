@@ -35,6 +35,7 @@
 #include "messageshandler.h"
 #include <CommHistory/singleeventmodel.h>
 #include <notification.h>
+#include <seasidecache.h>
 
 MessagesHandler::MessagesHandler(QObject* parent)
     : QObject(parent)
@@ -165,9 +166,19 @@ void MessagesHandler::onContactsResolved()
         newMessageNotification.setAppName(tr("Messages"));
         newMessageNotification.setSummary(senderName);
         newMessageNotification.setBody(event.freeText());
-        // The banner of glacier-home shows the app icon, the notification list the icon
+        // The banner of glacier-home shows the app icon; the notification list shows the icon, the photo of the
+        // contact, and the app icon when the contact has none
         newMessageNotification.setAppIcon("/usr/share/glacier-messages/glacier-messages.png");
-        newMessageNotification.setIcon("/usr/share/glacier-messages/glacier-messages.png");
+        // The resolver loads only the name of the contact: the photo needs the avatar detail
+        if (sender.contactId() > 0) {
+            QContactFetchHint hint;
+            hint.setDetailTypesHint(QList<QContactDetail::DetailType>() << QContactAvatar::Type);
+            QContact contact = SeasideCache::manager()->contact(SeasideCache::apiId(sender.contactId()), hint);
+            QUrl photo = SeasideCache::filteredAvatarUrl(contact);
+            if (photo.isLocalFile()) {
+                newMessageNotification.setIcon(photo.toLocalFile());
+            }
+        }
         newMessageNotification.setUrgency(Notification::Urgency::Normal);
         newMessageNotification.setTimestamp(QDateTime::currentDateTimeUtc());
         newMessageNotification.setHintValue("x-nemo-display-on", true);
