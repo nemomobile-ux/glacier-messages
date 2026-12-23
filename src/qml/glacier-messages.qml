@@ -81,8 +81,8 @@ ApplicationWindow {
 
             var c = [ ]
             try {
-                if (pageStack.currentPage && pageStack.currentPage.group)
-                    c.push(pageStack.currentPage.group)
+                if (pageStack.currentItem && pageStack.currentItem.group)
+                    c.push(pageStack.currentItem.group)
             } catch (e) {
             }
 

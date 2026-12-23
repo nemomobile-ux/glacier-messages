@@ -22,6 +22,8 @@ waitfor pageStack.depth === 2 && !pageStack.busy
 # The page needs the group object of the conversation, not a copy of its values
 expect typeof pageStack.currentItem.group.markAsRead === "function"
 waitfor pageStack.currentItem.headerTools.title === "Aisha Rahman"
+# commhistoryd learns which conversation is open, so it does not notify about its new messages
+expect commHistory.observedGroups.length === 1 && commHistory.observedGroups[0].remoteUids[0] === "+2547129913596"
 wait 1500
 shot 02-conversation
 click textInput
@@ -35,6 +37,7 @@ wait 1500
 shot 05-message-sent
 js pageStack.pop()
 waitfor pageStack.depth === 1 && !pageStack.busy
+expect commHistory.observedGroups.length === 0
 
 # A long message that wraps, an unknown number
 # The message sent above moved the conversation with +2547129913596 to the top: +38591203849 is row 3 now
