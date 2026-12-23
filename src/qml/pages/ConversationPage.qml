@@ -93,7 +93,7 @@ Page {
             width: parent.width
             text: remoteUid
             inputMethodHints: Qt.ImhNoAutoUppercase
-            placeholderText: qsTr("Phone number")
+            placeholderText: qsTr("Name or phone number")
         }
 
         // The contact of the number in the To field
