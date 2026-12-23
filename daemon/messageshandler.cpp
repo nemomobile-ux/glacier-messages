@@ -165,6 +165,8 @@ void MessagesHandler::onContactsResolved()
         newMessageNotification.setAppName(tr("Messages"));
         newMessageNotification.setSummary(senderName);
         newMessageNotification.setBody(event.freeText());
+        // The banner of glacier-home shows the app icon, the notification list the icon
+        newMessageNotification.setAppIcon("/usr/share/glacier-messages/glacier-messages.png");
         newMessageNotification.setIcon("/usr/share/glacier-messages/glacier-messages.png");
         newMessageNotification.setUrgency(Notification::Urgency::Normal);
         newMessageNotification.setTimestamp(QDateTime::currentDateTimeUtc());

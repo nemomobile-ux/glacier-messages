@@ -21,6 +21,7 @@ public:
     QStringList sentTexts;
     QStringList notificationSummaries;
     QStringList notificationBodies;
+    QStringList notificationAppIcons;
 
 protected:
     bool startSending(const QString& account, const QString& number, const QString& text) override
@@ -38,6 +39,7 @@ protected:
     {
         notificationSummaries.append(notification->summary());
         notificationBodies.append(notification->body());
+        notificationAppIcons.append(notification->appIcon());
     }
 };
 
@@ -187,6 +189,8 @@ void TestMessagesd::notificationShowsContactName()
     info.insert("SentTime", QDateTime::currentDateTime());
     handler.onIncomingMessage("Are you coming on Saturday?", info);
     QTRY_COMPARE(handler.notificationSummaries, QStringList() << "Aisha Rahman");
+    // The banner shows only the app icon
+    QCOMPARE(handler.notificationAppIcons, QStringList() << "/usr/share/glacier-messages/glacier-messages.png");
     QCOMPARE(handler.notificationBodies, QStringList() << "Are you coming on Saturday?");
 
     // A number without a contact stays a number
