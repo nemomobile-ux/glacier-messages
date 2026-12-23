@@ -28,31 +28,36 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+#include <QDBusConnection>
 #include <QDebug>
 
 #include "constants.h"
 #include "messageshandler.h"
+#include <CommHistory/singleeventmodel.h>
 #include <notification.h>
 
 MessagesHandler::MessagesHandler(QObject* parent)
     : QObject(parent)
     , m_ofonoManager(new QOfonoManager(this))
     , m_commhistoryEventModel(new CommHistory::EventModel(this))
-    , m_groupModel(new CommHistory::GroupModel(this))
+    , m_groupManager(new CommHistory::GroupManager(this))
+    , m_sendingEventId(-1)
 {
-    m_groupModel->setResolveContacts(CommHistory::GroupManager::DoNotResolve);
-    if (!m_groupModel->getGroups()) {
-        qFatal() << "Can't load CommHistory::GroupModel";
+    if (!m_groupManager->getGroups()) {
+        qFatal() << "Can't load CommHistory::GroupManager";
     }
     connect(m_ofonoManager, &QOfonoManager::modemsChanged, this,
         &MessagesHandler::onModemsChanged);
+    onModemsChanged(m_ofonoManager->modems());
+
+    // The state of every oFono message: the path tells which message it is
+    QDBusConnection::systemBus().connect("org.ofono", QString(), "org.ofono.Message", "PropertyChanged", this,
+        SLOT(onMessagePropertyChanged(QString, QDBusVariant, QDBusMessage)));
 }
 
 void MessagesHandler::onModemsChanged(const QStringList& modems)
 {
-    foreach (QOfonoMessageManager* manager, m_messageManagers) {
-        manager->disconnect();
-    }
+    qDeleteAll(m_messageManagers);
     m_messageManagers.clear();
 
     foreach (QString modem, modems) {
@@ -60,27 +65,44 @@ void MessagesHandler::onModemsChanged(const QStringList& modems)
         manager->setModemPath(modem);
         connect(manager, &QOfonoMessageManager::incomingMessage, this,
             &MessagesHandler::onIncomingMessage);
+        connect(manager, &QOfonoMessageManager::sendMessageComplete, this,
+            &MessagesHandler::onSendMessageComplete);
+        m_messageManagers.append(manager);
     }
 }
 
-int MessagesHandler::getGroupId(QString sender)
+QString MessagesHandler::accountOfModem(const QString& modemPath)
 {
-    CommHistory::Recipient recipient(LOCAL_UID, sender);
-    for (int i = 0; i < m_groupModel->rowCount(); i++) {
-        CommHistory::Group group = m_groupModel->group(m_groupModel->index(i, 0));
-        if (group.recipients().first() == recipient) {
-            qDebug() << "GROUP ID is " << group.id();
-            return group.id();
-        }
+    return RING_ACCOUNT_PREFIX + modemPath.section('/', -1);
+}
+
+QString MessagesHandler::defaultAccount() const
+{
+    if (m_messageManagers.isEmpty()) {
+        return DEFAULT_ACCOUNT;
+    }
+    return accountOfModem(m_messageManagers.first()->modemPath());
+}
+
+int MessagesHandler::getGroupId(const QString& account, const QString& sender)
+{
+    CommHistory::GroupObject* existing = m_groupManager->findGroup(account, sender);
+    if (!existing) {
+        // The app may have started the conversation a moment ago
+        m_groupManager->getGroups();
+        existing = m_groupManager->findGroup(account, sender);
+    }
+    if (existing) {
+        return existing->id();
     }
 
     CommHistory::Group group;
-    group.setLocalUid(LOCAL_UID);
-    group.setRecipients(recipient);
+    group.setLocalUid(account);
+    group.setRecipients(CommHistory::Recipient(account, sender));
     group.setChatType(CommHistory::Group::ChatTypeP2P);
     group.setChatName(sender);
 
-    if (m_groupModel->addGroup(group)) {
+    if (m_groupManager->addGroup(group)) {
         qDebug() << "New GROUP ID is " << group.id();
         return group.id();
     }
@@ -90,9 +112,16 @@ int MessagesHandler::getGroupId(QString sender)
 
 void MessagesHandler::onIncomingMessage(const QString& message, const QVariantMap& info)
 {
+    // The account of the modem that received the message, so that the reply goes out through the same SIM
+    QOfonoMessageManager* manager = qobject_cast<QOfonoMessageManager*>(sender());
+    receiveMessage(manager ? accountOfModem(manager->modemPath()) : DEFAULT_ACCOUNT, message, info);
+}
+
+void MessagesHandler::receiveMessage(const QString& account, const QString& message, const QVariantMap& info)
+{
     QString sender = info.value("Sender").toString();
 
-    int groupId = getGroupId(sender);
+    int groupId = getGroupId(account, sender);
     if (groupId < 0) {
         return;
     }
@@ -101,8 +130,12 @@ void MessagesHandler::onIncomingMessage(const QString& message, const QVariantMa
     event.setType(CommHistory::Event::SMSEvent);
     event.setIsRead(false);
     event.setDirection(CommHistory::Event::Inbound);
+    event.setStatus(CommHistory::Event::ReceivedStatus);
+    event.setLocalUid(account);
+    event.setRecipients(CommHistory::Recipient(account, sender));
     event.setFreeText(message.trimmed());
     event.setStartTime(info.value("SentTime").toDateTime());
+    event.setEndTime(QDateTime::currentDateTime());
     event.setGroupId(groupId);
 
     if (m_commhistoryEventModel->addEvent(event)) {
@@ -123,7 +156,7 @@ void MessagesHandler::onIncomingMessage(const QString& message, const QVariantMa
             "/",
             MESSAGING_INTERFACE,
             START_CONVERSATION_METHOD,
-            QVariantList() << LOCAL_UID
+            QVariantList() << account
                            << sender
                            << true));
 
@@ -131,5 +164,114 @@ void MessagesHandler::onIncomingMessage(const QString& message, const QVariantMa
         newMessageNotification.publish();
     } else {
         qWarning() << "Can`t save event";
+    }
+}
+
+void MessagesHandler::sendMessage(int eventId, const QString& text)
+{
+    CommHistory::SingleEventModel model;
+    if (!model.getEventById(eventId)) {
+        qWarning() << "No message with the id" << eventId;
+        return;
+    }
+
+    CommHistory::Event event = model.event();
+    // A new message stays temporarily failed until it is handed to the modem, so that it can be sent again
+    if (event.type() != CommHistory::Event::SMSEvent || event.direction() != CommHistory::Event::Outbound
+        || event.status() != CommHistory::Event::TemporarilyFailedStatus || event.freeText() != text) {
+        qWarning() << "The event" << eventId << "is not an SMS waiting to be sent";
+        return;
+    }
+
+    setEventStatus(eventId, CommHistory::Event::SendingStatus);
+    m_queue.append(event);
+    sendNext();
+}
+
+void MessagesHandler::sendNext()
+{
+    while (m_sendingEventId < 0 && !m_queue.isEmpty()) {
+        CommHistory::Event event = m_queue.takeFirst();
+        if (startSending(event.localUid(), event.recipients().value(0).remoteUid(), event.freeText())) {
+            m_sendingEventId = event.id();
+        } else {
+            qWarning() << "No modem can send the message" << event.id();
+            setEventStatus(event.id(), CommHistory::Event::TemporarilyFailedStatus);
+        }
+    }
+}
+
+bool MessagesHandler::startSending(const QString& account, const QString& number, const QString& text)
+{
+    QOfonoMessageManager* modem = nullptr;
+    foreach (QOfonoMessageManager* manager, m_messageManagers) {
+        if (!manager->isValid()) {
+            continue;
+        }
+        if (accountOfModem(manager->modemPath()) == account) {
+            modem = manager;
+            break;
+        }
+        // A conversation of another modem or of the default account: the first modem sends it
+        if (!modem) {
+            modem = manager;
+        }
+    }
+    if (!modem) {
+        return false;
+    }
+    modem->sendMessage(number, text);
+    return true;
+}
+
+void MessagesHandler::onSendMessageComplete(bool success, const QString& path)
+{
+    int eventId = m_sendingEventId;
+    m_sendingEventId = -1;
+    if (eventId >= 0) {
+        if (success) {
+            m_messagePaths.insert(path, eventId);
+        } else {
+            qWarning() << "The modem did not take the message" << eventId;
+            setEventStatus(eventId, CommHistory::Event::TemporarilyFailedStatus);
+        }
+    }
+    sendNext();
+}
+
+void MessagesHandler::onMessagePropertyChanged(const QString& name, const QDBusVariant& value,
+    const QDBusMessage& message)
+{
+    if (name == "State") {
+        onMessageStateChanged(message.path(), value.variant().toString());
+    }
+}
+
+void MessagesHandler::onMessageStateChanged(const QString& path, const QString& state)
+{
+    if (!m_messagePaths.contains(path)) {
+        return;
+    }
+
+    // oFono reports delivery only to its history plugins, so "sent" is the last state here
+    if (state == "sent") {
+        setEventStatus(m_messagePaths.take(path), CommHistory::Event::SentStatus);
+    } else if (state == "failed") {
+        setEventStatus(m_messagePaths.take(path), CommHistory::Event::TemporarilyFailedStatus);
+    }
+}
+
+void MessagesHandler::setEventStatus(int eventId, CommHistory::Event::EventStatus status)
+{
+    CommHistory::SingleEventModel model;
+    if (!model.getEventById(eventId)) {
+        qWarning() << "No message with the id" << eventId;
+        return;
+    }
+
+    CommHistory::Event event = model.event();
+    event.setStatus(status);
+    if (!model.modifyEvent(event)) {
+        qWarning() << "Cannot set the status of the message" << eventId;
     }
 }

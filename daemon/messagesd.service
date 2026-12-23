@@ -4,6 +4,8 @@ After=dbus.socket ofono.service
 Requires=dbus.socket
 
 [Service]
+Type=dbus
+BusName=org.glacier.messagesd
 ExecStart=/usr/bin/messagesd
 Restart=always
 

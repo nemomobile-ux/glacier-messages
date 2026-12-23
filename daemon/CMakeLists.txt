@@ -18,3 +18,6 @@ install(TARGETS messagesd RUNTIME
 
 install(FILES messagesd.service
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/systemd/user/)
+
+install(FILES org.glacier.messagesd.service
+        DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/dbus-1/services)

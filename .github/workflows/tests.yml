@@ -14,7 +14,7 @@ jobs:
       # and the tools that fill the address book and the message history
       extra-packages: >-
         cmake(Qt6QuickTest) qt6-declarative-imports qtquickcontrols-nemo google-opensans-fonts nemo-theme-glacier
-        qt6qmlimport(QOfono) qt6qmlimport(Nemo.DBus) qt6qmlimport(org.nemomobile.contacts)
+        cmake(Qt6Test) qt6qmlimport(QOfono) qt6qmlimport(Nemo.DBus) qt6qmlimport(org.nemomobile.contacts)
         qt6qmlimport(org.nemomobile.commhistory) nemo-qml-plugin-contacts-qt6-tools libcommhistory-qt6-tools
       plain: |
         cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON

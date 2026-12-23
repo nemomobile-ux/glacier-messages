@@ -30,6 +30,8 @@
 
 #include "messageshandler.h"
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDebug>
 
 int main(int argc, char** argv)
 {
@@ -38,6 +40,13 @@ int main(int argc, char** argv)
     app->setApplicationName("messaged");
 
     MessagesHandler messageHandler;
+
+    // glacier-messages calls sendMessage; the D-Bus activation starts messagesd when it is not running
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.registerObject("/", &messageHandler, QDBusConnection::ExportScriptableSlots)
+        || !bus.registerService("org.glacier.messagesd")) {
+        qWarning() << "Cannot register org.glacier.messagesd on the session bus";
+    }
 
     return app->exec();
 }
