@@ -24,6 +24,8 @@ expect typeof pageStack.currentItem.group.markAsRead === "function"
 waitfor pageStack.currentItem.headerTools.title === "Aisha Rahman"
 # commhistoryd learns which conversation is open, so it does not notify about its new messages
 expect commHistory.observedGroups.length === 1 && commHistory.observedGroups[0].remoteUids[0] === "+2547129913596"
+# The call button opens the number on the dial pad of the dialer
+expect pageStack.currentItem.callUrl === "tel:+2547129913596"
 wait 1500
 shot 02-conversation
 click textInput
