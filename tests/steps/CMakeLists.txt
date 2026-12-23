@@ -19,3 +19,11 @@ set_tests_properties(ui_steps PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1;\
 GLACIER_TEST_STEPS=${CMAKE_CURRENT_SOURCE_DIR}/glacier-messages.steps;\
 GLACIER_TEST_DIR=${CMAKE_BINARY_DIR}/screenshots;${HOME_ENVIRONMENT}")
+
+add_test(NAME ui_steps_sms_url COMMAND glacier-messages "sms:+420%20606-111-222?body=Hello%20there")
+set_tests_properties(ui_steps_sms_url PROPERTIES
+    FIXTURES_REQUIRED ui_steps_home
+    TIMEOUT 300
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1;\
+GLACIER_TEST_STEPS=${CMAKE_CURRENT_SOURCE_DIR}/glacier-messages-sms-url.steps;\
+GLACIER_TEST_DIR=${CMAKE_BINARY_DIR}/screenshots;${HOME_ENVIRONMENT}")

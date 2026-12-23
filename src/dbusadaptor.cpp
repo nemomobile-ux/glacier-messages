@@ -80,7 +80,7 @@ void DBusAdaptor::startConversation(const QString& localUid, const QString& remo
 
 void DBusAdaptor::startSMS(const QString& phoneNumber)
 {
-    QMetaObject::invokeMethod(m_window, "startSMS", Q_ARG(QVariant, phoneNumber));
+    QMetaObject::invokeMethod(m_window, "startSMS", Q_ARG(QVariant, phoneNumber), Q_ARG(QVariant, QString()));
     m_window->show();
     m_window->raise();
 }

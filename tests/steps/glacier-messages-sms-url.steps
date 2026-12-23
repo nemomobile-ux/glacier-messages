@@ -1,0 +1,10 @@
+# glacier-messages started with an sms: link, as "gio open" or Qt.openUrlExternally() start it: a new conversation
+# with the number of the link and its body in the message field. Nothing is sent.
+js __window.width = 720
+js __window.height = 1440
+waitfor pageStack.depth === 2 && !pageStack.busy 20000
+expect pageStack.currentItem.group === null
+expect pageStack.currentItem.remoteUid === "+420606111222"
+expect pageStack.currentItem.messageText === "Hello there"
+wait 1500
+shot 20-sms-url
