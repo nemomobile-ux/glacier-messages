@@ -1,0 +1,15 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Rahman;Aisha;;;
+FN:Aisha Rahman
+TEL;TYPE=WORK,VOICE:+44 7700 900461
+NOTE:Fictional contact of nemomobile-ux/nemo-data.
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Silva;Mateo;;;
+FN:Mateo Silva
+TEL;TYPE=CELL:+44 7700 900462
+PHOTO;VALUE=uri:file:///usr/share/glacier-messages/tests/mateo-silva.jpg
+NOTE:Fictional contact for the test of the notification photo.
+END:VCARD

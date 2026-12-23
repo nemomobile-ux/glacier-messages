@@ -38,9 +38,12 @@
 #include <qofono-qt6/qofonomanager.h>
 #include <qofono-qt6/qofonomessagemanager.h>
 
+#include <CommHistory/contactresolver.h>
 #include <CommHistory/event.h>
 #include <CommHistory/eventmodel.h>
 #include <CommHistory/groupmanager.h>
+
+class Notification;
 
 // Receives SMS from oFono into the message history, and sends the SMS that glacier-messages wrote into it.
 // D-Bus: org.glacier.messagesd on the session bus, object /, method sendMessage(eventId, text).
@@ -70,10 +73,13 @@ protected:
     // Hands the SMS to the modem of account, or to another modem when that one is missing; false without a modem.
     // The unit test replaces it.
     virtual bool startSending(const QString& account, const QString& number, const QString& text);
+    // Shows the notification of a received SMS. The unit test replaces it.
+    virtual void publishNotification(Notification* notification);
 
 private slots:
     void onModemsChanged(const QStringList& modems);
     void onMessagePropertyChanged(const QString& name, const QDBusVariant& value, const QDBusMessage& message);
+    void onContactsResolved();
 
 private:
     int getGroupId(const QString& account, const QString& sender);
@@ -84,6 +90,9 @@ private:
     QList<QOfonoMessageManager*> m_messageManagers;
     CommHistory::EventModel* m_commhistoryEventModel;
     CommHistory::GroupManager* m_groupManager;
+    // Received events wait here until the contact of the sender is known, so that the notification shows the name
+    CommHistory::ContactResolver* m_contactResolver;
+    QList<CommHistory::Event> m_eventsToNotify;
 
     // Events waiting for the modem. oFono answers SendMessage with the path of the message, but QOfono does not say
     // which call the answer belongs to, so one message is sent at a time.

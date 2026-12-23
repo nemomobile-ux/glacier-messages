@@ -35,12 +35,14 @@
 #include "messageshandler.h"
 #include <CommHistory/singleeventmodel.h>
 #include <notification.h>
+#include <seasidecache.h>
 
 MessagesHandler::MessagesHandler(QObject* parent)
     : QObject(parent)
     , m_ofonoManager(new QOfonoManager(this))
     , m_commhistoryEventModel(new CommHistory::EventModel(this))
     , m_groupManager(new CommHistory::GroupManager(this))
+    , m_contactResolver(new CommHistory::ContactResolver(this))
     , m_sendingEventId(-1)
 {
     if (!m_groupManager->getGroups()) {
@@ -49,6 +51,10 @@ MessagesHandler::MessagesHandler(QObject* parent)
     connect(m_ofonoManager, &QOfonoManager::modemsChanged, this,
         &MessagesHandler::onModemsChanged);
     onModemsChanged(m_ofonoManager->modems());
+
+    // A contact may have been added since the last message from the same number
+    m_contactResolver->setForceResolving(true);
+    connect(m_contactResolver, &CommHistory::ContactResolver::finished, this, &MessagesHandler::onContactsResolved);
 
     // The state of every oFono message: the path tells which message it is
     QDBusConnection::systemBus().connect("org.ofono", QString(), "org.ofono.Message", "PropertyChanged", this,
@@ -139,11 +145,40 @@ void MessagesHandler::receiveMessage(const QString& account, const QString& mess
     event.setGroupId(groupId);
 
     if (m_commhistoryEventModel->addEvent(event)) {
+        m_eventsToNotify.append(event);
+        m_contactResolver->add(event.recipients());
+    } else {
+        qWarning() << "Can`t save event";
+    }
+}
+
+void MessagesHandler::onContactsResolved()
+{
+    while (!m_eventsToNotify.isEmpty()) {
+        CommHistory::Event event = m_eventsToNotify.takeFirst();
+        CommHistory::Recipient sender = event.recipients().value(0);
+        QString senderName = sender.contactName();
+        if (senderName.isEmpty()) {
+            senderName = sender.remoteUid();
+        }
+
         Notification newMessageNotification;
         newMessageNotification.setAppName(tr("Messages"));
-        newMessageNotification.setSummary(sender);
-        newMessageNotification.setBody(message);
-        newMessageNotification.setIcon("/usr/share/glacier-messages/glacier-messages.png");
+        newMessageNotification.setSummary(senderName);
+        newMessageNotification.setBody(event.freeText());
+        // The banner of glacier-home shows the app icon; the notification list shows the icon, the photo of the
+        // contact, and the app icon when the contact has none
+        newMessageNotification.setAppIcon("/usr/share/glacier-messages/glacier-messages.png");
+        // The resolver loads only the name of the contact: the photo needs the avatar detail
+        if (sender.contactId() > 0) {
+            QContactFetchHint hint;
+            hint.setDetailTypesHint(QList<QContactDetail::DetailType>() << QContactAvatar::Type);
+            QContact contact = SeasideCache::manager()->contact(SeasideCache::apiId(sender.contactId()), hint);
+            QUrl photo = SeasideCache::filteredAvatarUrl(contact);
+            if (photo.isLocalFile()) {
+                newMessageNotification.setIcon(photo.toLocalFile());
+            }
+        }
         newMessageNotification.setUrgency(Notification::Urgency::Normal);
         newMessageNotification.setTimestamp(QDateTime::currentDateTimeUtc());
         newMessageNotification.setHintValue("x-nemo-display-on", true);
@@ -156,15 +191,18 @@ void MessagesHandler::receiveMessage(const QString& account, const QString& mess
             "/",
             MESSAGING_INTERFACE,
             START_CONVERSATION_METHOD,
-            QVariantList() << account
-                           << sender
+            QVariantList() << event.localUid()
+                           << sender.remoteUid()
                            << true));
 
         newMessageNotification.setRemoteActions(remoteActions);
-        newMessageNotification.publish();
-    } else {
-        qWarning() << "Can`t save event";
+        publishNotification(&newMessageNotification);
     }
+}
+
+void MessagesHandler::publishNotification(Notification* notification)
+{
+    notification->publish();
 }
 
 void MessagesHandler::sendMessage(int eventId, const QString& text)

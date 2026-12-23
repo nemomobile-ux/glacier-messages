@@ -1,10 +1,13 @@
 #include <QDir>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QtTest>
 
 #include <CommHistory/conversationmodel.h>
 #include <CommHistory/groupmanager.h>
 #include <CommHistory/singleeventmodel.h>
+
+#include <notification.h>
 
 #include "constants.h"
 #include "messageshandler.h"
@@ -16,6 +19,10 @@ public:
     QStringList sentAccounts;
     QStringList sentNumbers;
     QStringList sentTexts;
+    QStringList notificationSummaries;
+    QStringList notificationBodies;
+    QStringList notificationAppIcons;
+    QStringList notificationIcons;
 
 protected:
     bool startSending(const QString& account, const QString& number, const QString& text) override
@@ -28,6 +35,14 @@ protected:
         sentTexts.append(text);
         return true;
     }
+
+    void publishNotification(Notification* notification) override
+    {
+        notificationSummaries.append(notification->summary());
+        notificationBodies.append(notification->body());
+        notificationAppIcons.append(notification->appIcon());
+        notificationIcons.append(notification->icon());
+    }
 };
 
 class TestMessagesd : public QObject {
@@ -37,6 +52,8 @@ private slots:
     void initTestCase();
     void incomingMessageGoesToConversationOfNumber();
     void incomingMessageFromNewNumber();
+    void notificationShowsContactName();
+    void notificationShowsContactPhoto();
     void sentMessageGetsStatusFromModem();
     void failedMessage();
     void noModem();
@@ -61,6 +78,9 @@ void TestMessagesd::initTestCase()
     QString dataDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
     QVERIFY(dataDir.contains("ut_messagesd"));
     QDir(dataDir + "/commhistory").removeRecursively();
+    // The address book of the test: Aisha Rahman, +44 7700 900461; Mateo Silva, +44 7700 900462, with a photo
+    QDir(dataDir + "/system").removeRecursively();
+    QCOMPARE(QProcess::execute("vcardconverter", QStringList() << QFINDTESTDATA("contacts.vcf")), 0);
 }
 
 // Writes a conversation as glacier-messages does when the user starts one
@@ -161,6 +181,39 @@ void TestMessagesd::incomingMessageFromNewNumber()
     CommHistory::GroupObject* group = groups.findGroup(DEFAULT_ACCOUNT, "+38591203849");
     QVERIFY(group);
     QCOMPARE(conversation(group->id()).size(), 1);
+}
+
+// The notification names the contact of the number; oFono gives the number without the spaces of the address book
+void TestMessagesd::notificationShowsContactName()
+{
+    TestHandler handler;
+    QVariantMap info;
+    info.insert("Sender", "+447700900461");
+    info.insert("SentTime", QDateTime::currentDateTime());
+    handler.onIncomingMessage("Are you coming on Saturday?", info);
+    QTRY_COMPARE(handler.notificationSummaries, QStringList() << "Aisha Rahman");
+    // The banner shows only the app icon; a contact without a photo has no icon, so the list shows the app icon too
+    QCOMPARE(handler.notificationAppIcons, QStringList() << "/usr/share/glacier-messages/glacier-messages.png");
+    QCOMPARE(handler.notificationIcons, QStringList() << QString());
+    QCOMPARE(handler.notificationBodies, QStringList() << "Are you coming on Saturday?");
+
+    // A number without a contact stays a number
+    info.insert("Sender", "+447700900999");
+    handler.onIncomingMessage("Wrong number", info);
+    QTRY_COMPARE(handler.notificationSummaries, QStringList() << "Aisha Rahman" << "+447700900999");
+}
+
+// The list of notifications shows the photo of the contact; the banner keeps the app icon
+void TestMessagesd::notificationShowsContactPhoto()
+{
+    TestHandler handler;
+    QVariantMap info;
+    info.insert("Sender", "+447700900462");
+    info.insert("SentTime", QDateTime::currentDateTime());
+    handler.onIncomingMessage("Running late", info);
+    QTRY_COMPARE(handler.notificationSummaries, QStringList() << "Mateo Silva");
+    QCOMPARE(handler.notificationIcons, QStringList() << "/usr/share/glacier-messages/tests/mateo-silva.jpg");
+    QCOMPARE(handler.notificationAppIcons, QStringList() << "/usr/share/glacier-messages/glacier-messages.png");
 }
 
 void TestMessagesd::sentMessageGetsStatusFromModem()
