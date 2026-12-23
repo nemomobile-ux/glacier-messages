@@ -71,21 +71,34 @@ void MessagesHandler::onModemsChanged(const QStringList& modems)
     }
 }
 
-int MessagesHandler::getGroupId(const QString& sender)
+QString MessagesHandler::accountOfModem(const QString& modemPath)
 {
-    CommHistory::GroupObject* existing = m_groupManager->findGroup(LOCAL_UID, sender);
+    return RING_ACCOUNT_PREFIX + modemPath.section('/', -1);
+}
+
+QString MessagesHandler::defaultAccount() const
+{
+    if (m_messageManagers.isEmpty()) {
+        return DEFAULT_ACCOUNT;
+    }
+    return accountOfModem(m_messageManagers.first()->modemPath());
+}
+
+int MessagesHandler::getGroupId(const QString& account, const QString& sender)
+{
+    CommHistory::GroupObject* existing = m_groupManager->findGroup(account, sender);
     if (!existing) {
         // The app may have started the conversation a moment ago
         m_groupManager->getGroups();
-        existing = m_groupManager->findGroup(LOCAL_UID, sender);
+        existing = m_groupManager->findGroup(account, sender);
     }
     if (existing) {
         return existing->id();
     }
 
     CommHistory::Group group;
-    group.setLocalUid(LOCAL_UID);
-    group.setRecipients(CommHistory::Recipient(LOCAL_UID, sender));
+    group.setLocalUid(account);
+    group.setRecipients(CommHistory::Recipient(account, sender));
     group.setChatType(CommHistory::Group::ChatTypeP2P);
     group.setChatName(sender);
 
@@ -99,9 +112,16 @@ int MessagesHandler::getGroupId(const QString& sender)
 
 void MessagesHandler::onIncomingMessage(const QString& message, const QVariantMap& info)
 {
+    // The account of the modem that received the message, so that the reply goes out through the same SIM
+    QOfonoMessageManager* manager = qobject_cast<QOfonoMessageManager*>(sender());
+    receiveMessage(manager ? accountOfModem(manager->modemPath()) : DEFAULT_ACCOUNT, message, info);
+}
+
+void MessagesHandler::receiveMessage(const QString& account, const QString& message, const QVariantMap& info)
+{
     QString sender = info.value("Sender").toString();
 
-    int groupId = getGroupId(sender);
+    int groupId = getGroupId(account, sender);
     if (groupId < 0) {
         return;
     }
@@ -111,8 +131,8 @@ void MessagesHandler::onIncomingMessage(const QString& message, const QVariantMa
     event.setIsRead(false);
     event.setDirection(CommHistory::Event::Inbound);
     event.setStatus(CommHistory::Event::ReceivedStatus);
-    event.setLocalUid(LOCAL_UID);
-    event.setRecipients(CommHistory::Recipient(LOCAL_UID, sender));
+    event.setLocalUid(account);
+    event.setRecipients(CommHistory::Recipient(account, sender));
     event.setFreeText(message.trimmed());
     event.setStartTime(info.value("SentTime").toDateTime());
     event.setEndTime(QDateTime::currentDateTime());
@@ -136,7 +156,7 @@ void MessagesHandler::onIncomingMessage(const QString& message, const QVariantMa
             "/",
             MESSAGING_INTERFACE,
             START_CONVERSATION_METHOD,
-            QVariantList() << LOCAL_UID
+            QVariantList() << account
                            << sender
                            << true));
 
@@ -172,7 +192,7 @@ void MessagesHandler::sendNext()
 {
     while (m_sendingEventId < 0 && !m_queue.isEmpty()) {
         CommHistory::Event event = m_queue.takeFirst();
-        if (startSending(event.recipients().value(0).remoteUid(), event.freeText())) {
+        if (startSending(event.localUid(), event.recipients().value(0).remoteUid(), event.freeText())) {
             m_sendingEventId = event.id();
         } else {
             qWarning() << "No modem can send the message" << event.id();
@@ -181,15 +201,27 @@ void MessagesHandler::sendNext()
     }
 }
 
-bool MessagesHandler::startSending(const QString& number, const QString& text)
+bool MessagesHandler::startSending(const QString& account, const QString& number, const QString& text)
 {
+    QOfonoMessageManager* modem = nullptr;
     foreach (QOfonoMessageManager* manager, m_messageManagers) {
-        if (manager->isValid()) {
-            manager->sendMessage(number, text);
-            return true;
+        if (!manager->isValid()) {
+            continue;
+        }
+        if (accountOfModem(manager->modemPath()) == account) {
+            modem = manager;
+            break;
+        }
+        // A conversation of another modem or of the default account: the first modem sends it
+        if (!modem) {
+            modem = manager;
         }
     }
-    return false;
+    if (!modem) {
+        return false;
+    }
+    modem->sendMessage(number, text);
+    return true;
 }
 
 void MessagesHandler::onSendMessageComplete(bool success, const QString& path)

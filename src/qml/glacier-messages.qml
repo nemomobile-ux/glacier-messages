@@ -91,10 +91,13 @@ ApplicationWindow {
         function sendMessage(eventId, text) {
             typedCall("sendMessage", [ { "type": "i", "value": eventId }, { "type": "s", "value": text } ])
         }
+
+        Component.onCompleted: typedCall("defaultAccount", [], function(account) { app.phoneAccount = account })
     }
 
-    // The account of the phone messages: libcommhistory compares phone numbers and finds their contacts only for it
-    readonly property string phoneAccount: "/org/freedesktop/Telepathy/Account/ring/tel/account0"
+    // The account of a new conversation, one per modem: libcommhistory compares phone numbers and finds their contacts
+    // only for ring/tel accounts. messagesd names the account of its first modem; account0 is the one without a modem.
+    property string phoneAccount: "/org/freedesktop/Telepathy/Account/ring/tel/account0"
 
     // Without a group yet, the page starts a new conversation: the first message creates the group
     function showConversation(localUid, remoteUid, show)

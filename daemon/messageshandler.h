@@ -50,25 +50,33 @@ class MessagesHandler : public QObject {
 public:
     explicit MessagesHandler(QObject* parent = nullptr);
 
+    // The account of the messages of the oFono modem modemPath
+    static QString accountOfModem(const QString& modemPath);
+
 public slots:
     // Sends the outbound SMS event eventId of the history. The text must be the text of the event: the app may use
     // another history database (its UI test does), and then the event id means another message here.
     Q_SCRIPTABLE void sendMessage(int eventId, const QString& text);
+    // The account of a new conversation: the account of the first modem
+    Q_SCRIPTABLE QString defaultAccount() const;
 
+    // Saves an SMS that the modem of account received and shows a notification
+    void receiveMessage(const QString& account, const QString& message, const QVariantMap& info);
     void onIncomingMessage(const QString& message, const QVariantMap& info);
     void onSendMessageComplete(bool success, const QString& path);
     void onMessageStateChanged(const QString& path, const QString& state);
 
 protected:
-    // Hands the SMS to the modem; false without a modem. The unit test replaces it.
-    virtual bool startSending(const QString& number, const QString& text);
+    // Hands the SMS to the modem of account, or to another modem when that one is missing; false without a modem.
+    // The unit test replaces it.
+    virtual bool startSending(const QString& account, const QString& number, const QString& text);
 
 private slots:
     void onModemsChanged(const QStringList& modems);
     void onMessagePropertyChanged(const QString& name, const QDBusVariant& value, const QDBusMessage& message);
 
 private:
-    int getGroupId(const QString& sender);
+    int getGroupId(const QString& account, const QString& sender);
     void setEventStatus(int eventId, CommHistory::Event::EventStatus status);
     void sendNext();
 

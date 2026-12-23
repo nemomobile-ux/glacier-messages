@@ -13,15 +13,17 @@
 class TestHandler : public MessagesHandler {
 public:
     bool hasModem = true;
+    QStringList sentAccounts;
     QStringList sentNumbers;
     QStringList sentTexts;
 
 protected:
-    bool startSending(const QString& number, const QString& text) override
+    bool startSending(const QString& account, const QString& number, const QString& text) override
     {
         if (!hasModem) {
             return false;
         }
+        sentAccounts.append(account);
         sentNumbers.append(number);
         sentTexts.append(text);
         return true;
@@ -40,10 +42,15 @@ private slots:
     void noModem();
     void oneMessageAtATime();
     void otherEventIsNotSent();
+    void accountOfModem();
+    void defaultAccount();
+    void incomingMessageGetsAccountOfModem();
+    void replyGoesThroughModemOfConversation();
 
 private:
-    int addGroup(const QString& number);
-    int addOutgoingMessage(int groupId, const QString& number, const QString& text);
+    int addGroup(const QString& number, const QString& account = DEFAULT_ACCOUNT);
+    int addOutgoingMessage(int groupId, const QString& number, const QString& text,
+        const QString& account = DEFAULT_ACCOUNT);
     int eventStatus(int eventId);
     QList<CommHistory::Event> conversation(int groupId);
 };
@@ -57,12 +64,12 @@ void TestMessagesd::initTestCase()
 }
 
 // Writes a conversation as glacier-messages does when the user starts one
-int TestMessagesd::addGroup(const QString& number)
+int TestMessagesd::addGroup(const QString& number, const QString& account)
 {
     CommHistory::GroupManager manager;
     CommHistory::Group group;
-    group.setLocalUid(LOCAL_UID);
-    group.setRecipients(CommHistory::Recipient(LOCAL_UID, number));
+    group.setLocalUid(account);
+    group.setRecipients(CommHistory::Recipient(account, number));
     group.setChatType(CommHistory::Group::ChatTypeP2P);
     if (!manager.addGroup(group)) {
         return -1;
@@ -71,15 +78,16 @@ int TestMessagesd::addGroup(const QString& number)
 }
 
 // The event of DeclarativeGroupManager::createOutgoingMessageEvent
-int TestMessagesd::addOutgoingMessage(int groupId, const QString& number, const QString& text)
+int TestMessagesd::addOutgoingMessage(int groupId, const QString& number, const QString& text,
+    const QString& account)
 {
     CommHistory::Event event;
     event.setType(CommHistory::Event::SMSEvent);
     event.setDirection(CommHistory::Event::Outbound);
     event.setIsRead(true);
     event.setGroupId(groupId);
-    event.setLocalUid(LOCAL_UID);
-    event.setRecipients(CommHistory::Recipient(LOCAL_UID, number));
+    event.setLocalUid(account);
+    event.setRecipients(CommHistory::Recipient(account, number));
     event.setFreeText(text);
     event.setStartTime(QDateTime::currentDateTime());
     event.setEndTime(event.startTime());
@@ -131,11 +139,11 @@ void TestMessagesd::incomingMessageGoesToConversationOfNumber()
     QCOMPARE(events.size(), 1);
     QCOMPARE(events.at(0).freeText(), QString("Hello back"));
     QCOMPARE(events.at(0).direction(), CommHistory::Event::Inbound);
-    QCOMPARE(events.at(0).localUid(), LOCAL_UID);
+    QCOMPARE(events.at(0).localUid(), DEFAULT_ACCOUNT);
 
     CommHistory::GroupManager groups;
     QVERIFY(groups.getGroups());
-    CommHistory::GroupObject* group = groups.findGroup(LOCAL_UID, "+420777123456");
+    CommHistory::GroupObject* group = groups.findGroup(DEFAULT_ACCOUNT, "+420777123456");
     QVERIFY(group);
     QCOMPARE(group->id(), groupId);
 }
@@ -150,7 +158,7 @@ void TestMessagesd::incomingMessageFromNewNumber()
 
     CommHistory::GroupManager groups;
     QVERIFY(groups.getGroups());
-    CommHistory::GroupObject* group = groups.findGroup(LOCAL_UID, "+38591203849");
+    CommHistory::GroupObject* group = groups.findGroup(DEFAULT_ACCOUNT, "+38591203849");
     QVERIFY(group);
     QCOMPARE(conversation(group->id()).size(), 1);
 }
@@ -248,6 +256,57 @@ void TestMessagesd::otherEventIsNotSent()
     handler.onMessageStateChanged("/phonesim/message_5", "sent");
     handler.sendMessage(eventId, "Mine");
     QCOMPARE(handler.sentTexts, QStringList() << "Mine");
+}
+
+// The accounts are named as telepathy-ring names its accounts, after the oFono modem
+void TestMessagesd::accountOfModem()
+{
+    QCOMPARE(MessagesHandler::accountOfModem("/ril_0"), QString("/org/freedesktop/Telepathy/Account/ring/tel/ril_0"));
+    QCOMPARE(MessagesHandler::accountOfModem("/quectelqmi_0"),
+        QString("/org/freedesktop/Telepathy/Account/ring/tel/quectelqmi_0"));
+}
+
+// A new conversation of the app goes to the first modem; account0 without a modem
+void TestMessagesd::defaultAccount()
+{
+    TestHandler handler;
+    QMetaObject::invokeMethod(&handler, "onModemsChanged", Q_ARG(QStringList, QStringList()));
+    QCOMPARE(handler.defaultAccount(), DEFAULT_ACCOUNT);
+
+    QMetaObject::invokeMethod(&handler, "onModemsChanged", Q_ARG(QStringList, QStringList() << "/ril_0" << "/ril_1"));
+    QCOMPARE(handler.defaultAccount(), MessagesHandler::accountOfModem("/ril_0"));
+}
+
+// A message received by the second SIM belongs to its account, so that the reply goes out through the same SIM
+void TestMessagesd::incomingMessageGetsAccountOfModem()
+{
+    TestHandler handler;
+    const QString account = MessagesHandler::accountOfModem("/ril_1");
+    QVariantMap info;
+    info.insert("Sender", "+420605111222");
+    info.insert("SentTime", QDateTime::currentDateTime());
+    handler.receiveMessage(account, "From the second SIM", info);
+
+    CommHistory::GroupManager groups;
+    QVERIFY(groups.getGroups());
+    CommHistory::GroupObject* group = groups.findGroup(account, "+420605111222");
+    QVERIFY(group);
+    QVERIFY(!groups.findGroup(MessagesHandler::accountOfModem("/ril_0"), "+420605111222"));
+    QList<CommHistory::Event> events = conversation(group->id());
+    QCOMPARE(events.size(), 1);
+    QCOMPARE(events.at(0).localUid(), account);
+}
+
+void TestMessagesd::replyGoesThroughModemOfConversation()
+{
+    TestHandler handler;
+    const QString account = MessagesHandler::accountOfModem("/ril_1");
+    int groupId = addGroup("+420605333444", account);
+    int eventId = addOutgoingMessage(groupId, "+420605333444", "Reply", account);
+    QVERIFY(eventId >= 0);
+
+    handler.sendMessage(eventId, "Reply");
+    QCOMPARE(handler.sentAccounts, QStringList() << account);
 }
 
 QTEST_GUILESS_MAIN(TestMessagesd)
