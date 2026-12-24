@@ -68,14 +68,13 @@ void DBusAdaptor::showGroupsWindow(const QStringList& a)
     m_window->raise();
 }
 
+// A tap on an SMS notification calls this. commhistoryd asks with show false, but a prestarted window is hidden.
 void DBusAdaptor::startConversation(const QString& localUid, const QString& remoteUid, bool show)
 {
     QMetaObject::invokeMethod(m_window, "showConversation", Q_ARG(QVariant, localUid), Q_ARG(QVariant, remoteUid),
         Q_ARG(QVariant, show));
-    if (show) {
-        m_window->show();
-        m_window->raise();
-    }
+    m_window->show();
+    m_window->raise();
 }
 
 void DBusAdaptor::startSMS(const QString& phoneNumber)
