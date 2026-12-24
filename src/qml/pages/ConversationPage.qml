@@ -105,11 +105,11 @@ Page {
             visible: person !== null
         }
 
-        // Contacts whose name or number contains the text of the To field
+        // Contacts whose name or number contains the text of the To field, one row per number
         ListView {
             id: contactSuggestions
             width: parent.width
-            height: Math.min(count, 3) * Theme.itemHeightLarge
+            height: Math.min(contentHeight, 3 * Theme.itemHeightLarge)
             clip: true
             visible: person === null && targetEditor.activeFocus && targetEditor.text.length > 0
 
@@ -120,14 +120,30 @@ Page {
                 searchableProperty: PeopleModel.PhoneNumberSearchable
             }
 
-            delegate: ListViewItemWithActions {
+            delegate: Column {
+                id: suggestion
                 width: contactSuggestions.width
-                height: Theme.itemHeightLarge
-                label: model.displayLabel
-                description: model.phoneNumbers[0]
-                icon: "image://theme/user"
-                showNext: false
-                onClicked: targetEditor.text = model.phoneNumbers[0]
+
+                property string name: model.displayLabel
+                property var phoneDetails: model.person.phoneDetails
+                // The rows of the numbers, for the test steps
+                property alias numbers: numberRepeater
+
+                Repeater {
+                    id: numberRepeater
+                    model: suggestion.phoneDetails
+
+                    ListViewItemWithActions {
+                        width: suggestion.width
+                        height: Theme.itemHeightLarge
+                        label: suggestion.name
+                        description: numberType(modelData) === "" ? modelData.number
+                                                                   : numberType(modelData) + ": " + modelData.number
+                        icon: "image://theme/user"
+                        showNext: false
+                        onClicked: targetEditor.text = modelData.number
+                    }
+                }
             }
         }
     }
@@ -189,6 +205,20 @@ Page {
     function _updateGroup() {
         if (group === null)
             group = groupManager.findGroup(localUid, targetEditor.text)
+    }
+
+    // Mobile, Home or Work, as the address book has it; empty for a number without a type
+    function numberType(phoneDetail) {
+        if (phoneDetail.subTypes.indexOf(Person.PhoneSubTypeMobile) >= 0) {
+            return qsTr("Mobile")
+        }
+        if (phoneDetail.label === Person.HomeLabel) {
+            return qsTr("Home")
+        }
+        if (phoneDetail.label === Person.WorkLabel) {
+            return qsTr("Work")
+        }
+        return ""
     }
 
     function markAsRead() {
