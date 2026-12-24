@@ -22,6 +22,8 @@ waitfor pageStack.depth === 2 && !pageStack.busy
 # The page needs the group object of the conversation, not a copy of its values
 expect typeof pageStack.currentItem.group.markAsRead === "function"
 waitfor pageStack.currentItem.headerTools.title === "Aisha Rahman"
+# A contact with one number: no subtitle with the number
+expect pageStack.currentItem.headerTools.subtitle === ""
 # commhistoryd learns which conversation is open, so it does not notify about its new messages
 expect commHistory.observedGroups.length === 1 && commHistory.observedGroups[0].remoteUids[0] === "+2547129913596"
 # The call button opens the number on the dial pad of the dialer
@@ -174,6 +176,8 @@ type Hello at home
 click sendBtn
 waitfor pageStack.currentItem.group !== null
 expect pageStack.currentItem.group.remoteUids[0].replace(/\s/g, "") === "+46855501234"
+# The header says which of the numbers of the contact the conversation uses
+waitfor pageStack.currentItem.headerTools.subtitle === "Home: +46 8 555 012 34"
 wait 1500
 shot 17-new-message-second-number-sent
 js pageStack.pop()
