@@ -49,17 +49,35 @@ Page {
     id: conversationPage
 
     property var group: null
-    property Person person: app.personByPhoneNumber(group ? group.remoteUids[0] : targetEditor.text)
+    // The contacts and numbers picked in the To field of a new message: { name, number }
+    property var recipients: []
+    // A number typed in the To field; a name there only searches the contacts
+    readonly property string typedNumber: /^[+0-9 ()\-.\/]*[0-9][0-9 ()\-.\/]*$/.test(targetEditor.text.trim())
+                                          ? targetEditor.text.trim() : ""
+    readonly property Person typedPerson: app.personByPhoneNumber(typedNumber)
+    readonly property var recipientNumbers: {
+        var numbers = recipients.map(function(recipient) { return recipient.number })
+        if (typedNumber.length > 0) {
+            numbers.push(typedNumber)
+        }
+        return numbers
+    }
+    property Person person: app.personByPhoneNumber(group ? group.remoteUids[0]
+                                                          : (recipientNumbers.length === 1 ? recipientNumbers[0] : ""))
     // The account and the number of a new conversation
     property string localUid: app.phoneAccount
     property string remoteUid: ""
     property alias messageText: textArea.text
+    property alias chips: chipRepeater
     // The dialer opens tel: links on its dial pad, where the user confirms the call
     readonly property string callUrl: group ? "tel:" + group.remoteUids[0].replace(/\s/g, "") : ""
 
     headerTools:  HeaderToolsLayout {
         id: hTools
-        title: person ? person.displayLabel : (group ? group.remoteUids[0] : remoteUid)
+        title: person ? person.displayLabel
+                      : (group ? group.remoteUids[0]
+                               : (recipientNumbers.length > 1 ? qsTr("%n recipients", "", recipientNumbers.length)
+                                                              : remoteUid))
         // A contact with several numbers: which of them the conversation uses
         subtitle: group && person && person.phoneDetails.length > 1 ? numberLabel(group.remoteUids[0]) : ""
         showBackButton: true;
@@ -90,6 +108,54 @@ Page {
         }
 
         visible: group === null
+        spacing: Theme.itemSpacingSmall
+
+        // The picked recipients; a tap removes one
+        Flow {
+            id: recipientChips
+            width: parent.width
+            spacing: Theme.itemSpacingSmall
+            visible: conversationPage.recipients.length > 0
+
+            Repeater {
+                id: chipRepeater
+                model: conversationPage.recipients
+
+                Rectangle {
+                    // For the test steps
+                    property alias removeArea: chipMouseArea
+
+                    width: chipRow.width + 2 * Theme.itemSpacingMedium
+                    height: Theme.itemHeightExtraSmall
+                    radius: height / 2
+                    color: Theme.fillDarkColor
+
+                    Row {
+                        id: chipRow
+                        anchors.centerIn: parent
+                        spacing: Theme.itemSpacingSmall
+
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.name
+                        }
+                        Image {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.itemHeightExtraSmall / 2
+                            height: width
+                            sourceSize: Qt.size(width, height)
+                            source: "image://theme/times"
+                        }
+                    }
+
+                    MouseArea {
+                        id: chipMouseArea
+                        anchors.fill: parent
+                        onClicked: conversationPage.removeRecipient(index)
+                    }
+                }
+            }
+        }
 
         TextField {
             id: targetEditor
@@ -97,26 +163,45 @@ Page {
             text: remoteUid
             inputMethodHints: Qt.ImhNoAutoUppercase
             placeholderText: qsTr("Name or phone number")
+            onAccepted: {
+                var page = conversationPage
+                if (page.typedNumber.length > 0) {
+                    page.addRecipient(page.typedPerson ? page.typedPerson.displayLabel : page.typedNumber,
+                                      page.typedNumber)
+                }
+            }
         }
 
         // The contact of the number in the To field
         Label {
             id: targetName
             leftPadding: targetEditor.leftPadding
-            text: person ? person.displayLabel : ""
-            visible: person !== null
+            text: conversationPage.typedPerson ? conversationPage.typedPerson.displayLabel : ""
+            visible: conversationPage.typedPerson !== null
         }
 
-        // Contacts whose name or number contains the text of the To field, one row per number
+        // oFono sends SMS to one number at a time, and Nemo has no MMS for group conversations
+        Label {
+            id: separateConversationsHint
+            width: parent.width
+            leftPadding: targetEditor.leftPadding
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fontSizeSmall
+            text: qsTr("Each recipient gets the message in a separate conversation")
+            visible: conversationPage.recipientNumbers.length > 1
+        }
+
+        // Contacts whose name or number contains the text of the To field, one row per number; all contacts while the
+        // field is empty
         ListView {
             id: contactSuggestions
             width: parent.width
             height: Math.min(contentHeight, 3 * Theme.itemHeightLarge)
             clip: true
-            visible: person === null && targetEditor.activeFocus && targetEditor.text.length > 0
+            visible: conversationPage.typedPerson === null && targetEditor.activeFocus
 
             model: PeopleModel {
-                filterType: PeopleModel.FilterNone
+                filterType: PeopleModel.FilterAll
                 filterPattern: contactSuggestions.visible ? targetEditor.text : ""
                 requiredProperty: PeopleModel.PhoneNumberRequired
                 searchableProperty: PeopleModel.PhoneNumberSearchable
@@ -143,7 +228,7 @@ Page {
                                                                    : numberType(modelData) + ": " + modelData.number
                         icon: "image://theme/user"
                         showNext: false
-                        onClicked: targetEditor.text = modelData.number
+                        onClicked: conversationPage.addRecipient(suggestion.name, modelData.number)
                     }
                 }
             }
@@ -178,22 +263,18 @@ Page {
         width: parent.width
 
         onSendMessage: {
-            var number = group ? group.remoteUids[0] : targetEditor.text
+            var numbers = group ? [ group.remoteUids[0] ] : conversationPage.recipientNumbers
             var messageText = text
-            if (messageText.length < 1 || number.length < 1) {
+            if (messageText.length < 1 || numbers.length < 1) {
                 return
             }
 
-            // Group id -1: the manager finds the group of the number or creates it. messagesd sends the saved message.
-            groupManager.createOutgoingMessageEvent(group ? group.id : -1, group ? group.localUid : localUid, number,
-                                                    messageText, function(eventId) {
-                if (eventId < 0) {
-                    console.warn("Cannot save the message to " + number)
-                    return
-                }
-                messagesDaemon.sendMessage(eventId, messageText)
-            })
+            numbers.forEach(function(number) { conversationPage.sendTo(number, messageText) })
             clear()
+            // The messages went into the conversations of the recipients, which the list shows
+            if (numbers.length > 1) {
+                pageStack.pop()
+            }
         }
     }
 
@@ -205,8 +286,36 @@ Page {
     }
 
     function _updateGroup() {
-        if (group === null)
-            group = groupManager.findGroup(localUid, targetEditor.text)
+        if (group === null && recipientNumbers.length === 1)
+            group = groupManager.findGroup(localUid, recipientNumbers[0])
+    }
+
+    // Group id -1: the manager finds the group of the number or creates it. messagesd sends the saved message.
+    function sendTo(number, messageText) {
+        groupManager.createOutgoingMessageEvent(group ? group.id : -1, group ? group.localUid : localUid, number,
+                                                messageText, function(eventId) {
+            if (eventId < 0) {
+                console.warn("Cannot save the message to " + number)
+                return
+            }
+            messagesDaemon.sendMessage(eventId, messageText)
+        })
+    }
+
+    // A number picked twice stays once
+    function addRecipient(name, number) {
+        var digits = number.replace(/[^0-9+]/g, "")
+        var known = recipients.some(function(recipient) { return recipient.number.replace(/[^0-9+]/g, "") === digits })
+        if (!known) {
+            recipients = recipients.concat([ { "name": name, "number": number } ])
+        }
+        targetEditor.text = ""
+    }
+
+    function removeRecipient(index) {
+        var left = recipients.slice()
+        left.splice(index, 1)
+        recipients = left
     }
 
     // Mobile, Home or Work, as the address book has it; empty for a number without a type

@@ -71,13 +71,15 @@ type Oli
 waitfor __steps.item("contactSuggestions").count === 1
 wait 300
 shot 08a-new-message-suggestions
+# A tap picks the number: it becomes a chip with the name, and the field is empty for the next recipient
 js __steps.item("contactSuggestions").itemAtIndex(0).numbers.itemAt(0).clicked()
-expect __steps.item("targetEditor").text === "+44 77009304498"
-waitfor __steps.item("targetName").text === "Oliver Smith"
+expect pageStack.currentItem.recipients.length === 1 && pageStack.currentItem.recipients[0].number === "+44 77009304498"
+expect __steps.item("targetEditor").text === ""
+waitfor pageStack.currentItem.headerTools.title === "Oliver Smith"
 wait 300
 shot 08b-new-message-contact
 # A number in another format finds the contact too: the address book has +2547129913596
-js __steps.item("targetEditor").text = ""
+js pageStack.currentItem.recipients = []
 type 07129913596
 waitfor __steps.item("targetName").text === "Aisha Rahman"
 expect pageStack.currentItem.headerTools.title === "Aisha Rahman"
@@ -169,8 +171,8 @@ expect __steps.item("contactSuggestions").itemAtIndex(0).numbers.itemAt(1).descr
 wait 300
 shot 16-new-message-contact-numbers
 js __steps.item("contactSuggestions").itemAtIndex(0).numbers.itemAt(1).clicked()
-expect __steps.item("targetEditor").text === "+46 8 555 012 34"
-waitfor __steps.item("targetName").text === "Helena Svensson"
+expect pageStack.currentItem.recipients[0].number === "+46 8 555 012 34"
+waitfor pageStack.currentItem.headerTools.title === "Helena Svensson"
 click textInput
 type Hello at home
 click sendBtn
@@ -182,3 +184,40 @@ wait 1500
 shot 17-new-message-second-number-sent
 js pageStack.pop()
 waitfor pageStack.depth === 1 && !pageStack.busy
+
+# Several recipients. With the To field empty, the list offers every contact. Each tap adds a chip, a tap on a chip
+# removes it. oFono sends an SMS to one number and Nemo has no MMS, so each recipient gets the message in their own
+# conversation.
+click newMessageButton
+waitfor pageStack.depth === 2 && !pageStack.busy
+click targetEditor
+waitfor __steps.item("contactSuggestions").count === 5
+wait 300
+shot 18-new-message-all-contacts
+type Liam
+waitfor __steps.item("contactSuggestions").count === 1 && __steps.item("contactSuggestions").itemAtIndex(0).name === "Liam Murphy"
+js __steps.item("contactSuggestions").itemAtIndex(0).numbers.itemAt(0).clicked()
+type Nora
+waitfor __steps.item("contactSuggestions").count === 1 && __steps.item("contactSuggestions").itemAtIndex(0).name === "Nora Kovač"
+js __steps.item("contactSuggestions").itemAtIndex(0).numbers.itemAt(0).clicked()
+# A typed number becomes a chip with Enter
+type +44 7700 900947
+key Return
+expect pageStack.currentItem.recipients.map(function(r) { return r.name }).join(",") === "Liam Murphy,Nora Kovač,+44 7700 900947"
+waitfor __steps.item("separateConversationsHint").visible
+expect pageStack.currentItem.headerTools.title === "3 recipients"
+wait 300
+shot 19-new-message-three-recipients
+js pageStack.currentItem.chips.itemAt(1).removeArea.clicked(null)
+expect pageStack.currentItem.recipients.map(function(r) { return r.name }).join(",") === "Liam Murphy,+44 7700 900947"
+wait 300
+shot 20-new-message-recipient-removed
+click textInput
+type See you all on Saturday
+click sendBtn
+waitfor pageStack.depth === 1 && !pageStack.busy
+waitfor (groupManager.findGroup(app.phoneAccount, "+353877179542") || {}).lastMessageText === "See you all on Saturday"
+waitfor (groupManager.findGroup(app.phoneAccount, "+44 7700 900947") || {}).lastMessageText === "See you all on Saturday"
+expect groupManager.findGroup(app.phoneAccount, "+38591203849").lastMessageText !== "See you all on Saturday"
+wait 1500
+shot 21-conversations-after-sending-to-several
