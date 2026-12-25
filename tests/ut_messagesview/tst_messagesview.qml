@@ -59,6 +59,41 @@ Item {
             verify(sentCenter.y > receivedCenter.y, "the newest message is below")
         }
 
+        function findIcon(item) {
+            if (item.source !== undefined && String(item.source).startsWith("image://theme/check")) {
+                return item
+            }
+            for (let i = 0; i < item.children.length; i++) {
+                const found = findIcon(item.children[i])
+                if (found) {
+                    return found
+                }
+            }
+            return null
+        }
+
+        // The delivered check mark stands next to the time, inside the bubble
+        function test_status_icon() {
+            messages.clear()
+            messages.append({ direction: CommHistory.Outbound, freeText: "Hi", endTime: new Date(),
+                              status: CommHistory.DeliveredStatus })
+            wait(100)
+            const time = findText(view, "12:00")
+            const icon = findIcon(view)
+            verify(time)
+            verify(icon)
+            verify(icon.visible)
+            const timeBox = time.mapToItem(root, 0, 0, time.paintedWidth, time.paintedHeight)
+            const iconBox = icon.mapToItem(root, 0, 0, icon.width, icon.height)
+            const bubble = icon.parent
+            const bubbleBox = bubble.mapToItem(root, 0, 0, bubble.width, bubble.height)
+            const apart = iconBox.x >= timeBox.x + timeBox.width || iconBox.x + iconBox.width <= timeBox.x
+                    || iconBox.y >= timeBox.y + timeBox.height || iconBox.y + iconBox.height <= timeBox.y
+            verify(apart, "icon " + JSON.stringify(iconBox) + " covers the time " + JSON.stringify(timeBox))
+            verify(iconBox.x >= bubbleBox.x && iconBox.x + iconBox.width <= bubbleBox.x + bubbleBox.width,
+                   "icon " + JSON.stringify(iconBox) + " outside the bubble " + JSON.stringify(bubbleBox))
+        }
+
         // Words are not broken in the middle
         function test_wrap() {
             messages.clear()
