@@ -35,6 +35,11 @@
         <source>Phone number</source>
         <translation>Telefonní číslo</translation>
     </message>
+    <message>
+        <location filename="../src/qml/pages/ConversationPage.qml" line="165"/>
+        <source>Name or phone number</source>
+        <translation>Jméno nebo telefonní číslo</translation>
+    </message>
 </context>
 <context>
     <name>QObject</name>
