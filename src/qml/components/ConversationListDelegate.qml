@@ -41,6 +41,8 @@ import org.nemomobile.contacts 1.0
 ListViewItemWithActions {
     id: converstationListDelegate
     icon: getAvatar()
+    // A contact photo keeps its colors; only the placeholder icon is painted in the text color
+    iconColorized: getAvatar() === "image://theme/user"
     showNext: true
     label: model.lastMessageText
     description: (person ? person.displayLabel : model.remoteUids[0]) + " | " +  app.formatMessageTime(model.endTime)
