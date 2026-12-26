@@ -79,7 +79,10 @@ Item {
             Rectangle{
                 id: messageBaloon
                 height: messageText.paintedHeight + messageTime.paintedHeight + Theme.itemSpacingSmall*2
-                width: Math.max(messageText.paintedWidth, messageTime.paintedWidth)  + Theme.itemSpacingSmall*2
+                // A sent message has its status icon right of the time
+                width: Math.max(messageText.paintedWidth, messageTime.paintedWidth
+                                + (statusIcon.visible ? Theme.itemSpacingSmall + statusIcon.width : 0))
+                       + Theme.itemSpacingSmall*2
 
                 color: model.direction === CommHistory.Outbound ? Theme.fillColor : Theme.accentColor
 
@@ -93,12 +96,13 @@ Item {
                 NemoIcon{
                     id: statusIcon
                     visible:  model.direction === CommHistory.Outbound
-                    height: parent.height/4
+                    height: messageTime.height
                     width: height
 
                     anchors{
-                        bottom: messageBaloon.bottom
-                        left: messageBaloon.left
+                        left: messageTime.right
+                        leftMargin: Theme.itemSpacingSmall
+                        verticalCenter: messageTime.verticalCenter
                     }
 
                     source: calcMessageIcon()
