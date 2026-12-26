@@ -38,6 +38,7 @@ import Nemo.Controls
 
 import org.nemomobile.commhistory 1.0
 import org.nemomobile.contacts 1.0
+import org.nemomobile.qmlcontacts 1.0
 
 import "../components"
 
@@ -212,6 +213,7 @@ Page {
                 width: contactSuggestions.width
 
                 property string name: model.displayLabel
+                property Person person: model.person
                 property var phoneDetails: model.person.phoneDetails
                 // The rows of the numbers, for the test steps
                 property alias numbers: numberRepeater
@@ -226,7 +228,13 @@ Page {
                         label: suggestion.name
                         description: numberType(modelData) === "" ? modelData.number
                                                                    : numberType(modelData) + ": " + modelData.number
-                        icon: "image://theme/user"
+                        iconDelegate: Component {
+                            ContactAvatarImage {
+                                width: parent.width
+                                height: parent.height
+                                contact: suggestion.person
+                            }
+                        }
                         showNext: false
                         onClicked: conversationPage.addRecipient(suggestion.name, modelData.number)
                     }

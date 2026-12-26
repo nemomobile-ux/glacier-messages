@@ -11,10 +11,11 @@ jobs:
     with:
       package: glacier-messages
       # Only the tests need these: Qt Quick Test, the session bus, the QML modules the app imports, the font, the icons
-      # of the theme, and the tools that fill the address book and the message history
+      # of the theme, the avatar of glacier-contacts, and the tools that fill the address book and the message history
       extra-packages: >-
         cmake(Qt6QuickTest) dbus-1 qt6-declarative-imports qtquickcontrols-nemo google-opensans-fonts nemo-theme-glacier
         cmake(Qt6Test) qt6qmlimport(QOfono) qt6qmlimport(Nemo.DBus) qt6qmlimport(org.nemomobile.contacts)
+        qt6qmlimport(org.nemomobile.qmlcontacts)
         qt6qmlimport(org.nemomobile.commhistory) nemo-qml-plugin-contacts-qt6-tools libcommhistory-qt6-tools
       plain: |
         cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON

@@ -1,7 +1,7 @@
 # glacier-messages: the conversation list, a conversation, the new message page, portrait and landscape, and a
 # conversation opened for a number, as the SMS button of glacier-contacts does. Numbers of contacts show their names.
-# The app starts in a new home folder (prepare-home.sh) with five contacts and six conversations. Nothing is sent
-# over the network: a message written here only goes into the local history.
+# The app starts in a new home folder (prepare-home.sh) with five contacts, one with a photo, and six conversations.
+# Nothing is sent over the network: a message written here only goes into the local history.
 js __window.width = 720
 js __window.height = 1440
 waitfor pageStack.depth >= 1 && !pageStack.busy 20000
@@ -13,6 +13,9 @@ shot 01-conversations
 waitfor __steps.item("cardListView").itemAtIndex(4).description.startsWith("Aisha Rahman | ")
 waitfor __steps.item("cardListView").itemAtIndex(3).description.startsWith("Oliver Smith | ")
 expect __steps.item("cardListView").itemAtIndex(0).description.startsWith("+420987654321 | ")
+# The rows show the round avatar of glacier-contacts: the photo of Oliver Smith, the user icon for an unknown number
+waitfor (function find(item) { if (item.hasPhoto !== undefined) return item; for (var i = 0; i < item.children.length; i++) { var found = find(item.children[i]); if (found) return found } return null })(__steps.item("cardListView").itemAtIndex(3)).hasPhoto
+expect (function find(item) { if (item.hasPhoto !== undefined) return item; for (var i = 0; i < item.children.length; i++) { var found = find(item.children[i]); if (found) return found } return null })(__steps.item("cardListView").itemAtIndex(0)).contact === null
 
 # A conversation with incoming and outgoing messages
 # click finds only the first row of a list, so the steps take a row from the view. The rows are the conversations
@@ -69,6 +72,7 @@ click targetEditor
 # The To field offers the contacts whose name or number contains the text
 type Oli
 waitfor __steps.item("contactSuggestions").count === 1
+waitfor (function find(item) { if (item.hasPhoto !== undefined) return item; for (var i = 0; i < item.children.length; i++) { var found = find(item.children[i]); if (found) return found } return null })(__steps.item("contactSuggestions").itemAtIndex(0)).hasPhoto
 wait 300
 shot 08a-new-message-suggestions
 # A tap picks the number: it becomes a chip with the name, and the field is empty for the next recipient
