@@ -79,6 +79,8 @@ Item {
     InverseMouseArea {
         anchors.fill: parent
         z: 100
+        // Only while the message is edited: a press elsewhere must not take the focus from another field (To)
+        active: textInput.activeFocus
 
         onPressed: {
             textArea.focus = true
