@@ -223,6 +223,7 @@ Page {
                     model: suggestion.phoneDetails
 
                     ListViewItemWithActions {
+                        objectName: "suggestionNumber"
                         width: suggestion.width
                         height: Theme.itemHeightLarge
                         label: suggestion.name

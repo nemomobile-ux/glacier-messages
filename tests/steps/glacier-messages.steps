@@ -75,8 +75,9 @@ waitfor __steps.item("contactSuggestions").count === 1
 waitfor (function find(item) { if (item.hasPhoto !== undefined) return item; for (var i = 0; i < item.children.length; i++) { var found = find(item.children[i]); if (found) return found } return null })(__steps.item("contactSuggestions").itemAtIndex(0)).hasPhoto
 wait 300
 shot 08a-new-message-suggestions
-# A tap picks the number: it becomes a chip with the name, and the field is empty for the next recipient
-js __steps.item("contactSuggestions").itemAtIndex(0).numbers.itemAt(0).clicked()
+# A tap picks the number: it becomes a chip with the name, and the field is empty for the next recipient. A real
+# press and release: the message field must not take the focus on the press, which hides the suggestions.
+click suggestionNumber
 expect pageStack.currentItem.recipients.length === 1 && pageStack.currentItem.recipients[0].number === "+44 77009304498"
 expect __steps.item("targetEditor").text === ""
 waitfor pageStack.currentItem.headerTools.title === "Oliver Smith"
@@ -84,6 +85,8 @@ wait 300
 shot 08b-new-message-contact
 # A number in another format finds the contact too: the address book has +2547129913596
 js pageStack.currentItem.recipients = []
+# The tap on the row closed the keyboard, as any tap outside a text field does
+click targetEditor
 type 07129913596
 waitfor __steps.item("targetName").text === "Aisha Rahman"
 expect pageStack.currentItem.headerTools.title === "Aisha Rahman"
