@@ -1,0 +1,3 @@
+module org.nemomobile.contacts
+Person 1.0 Person.qml
+PeopleModel 1.0 PeopleModel.qml

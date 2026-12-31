@@ -145,7 +145,7 @@ Page {
                             width: Theme.itemHeightExtraSmall / 2
                             height: width
                             sourceSize: Qt.size(width, height)
-                            source: "image://theme/times"
+                            source: "image://theme/times?" + Theme.textColor
                         }
                     }
 
