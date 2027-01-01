@@ -1,0 +1,3 @@
+module org.nemomobile.commhistory
+CommHistory 1.0 CommHistory.qml
+CommConversationModel 1.0 CommConversationModel.qml
