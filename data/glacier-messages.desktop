@@ -18,3 +18,9 @@ Name[de]=Nachrichten
 Name[fi]=Viestit
 Name[vi]=Bài viết
 Name[fr]=Messages
+
+[X-Sailjail]
+Permissions=CommunicationHistory;Contacts
+OrganizationName=org.nemomobile
+ApplicationName=glacier-messages
+ExecDBus=/usr/bin/glacier-messages -p

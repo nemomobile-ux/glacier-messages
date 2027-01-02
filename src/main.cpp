@@ -59,7 +59,7 @@ static void openArguments(QQuickWindow* window, const QStringList& arguments)
 Q_DECL_EXPORT int main(int argc, char** argv)
 {
     QGuiApplication* app = GlacierApp::app(argc, argv);
-    app->setOrganizationName("NemoMobile");
+    app->setOrganizationName("org.nemomobile");
 
     QQuickWindow* window = GlacierApp::showWindow();
     window->setTitle(QObject::tr("Messages"));

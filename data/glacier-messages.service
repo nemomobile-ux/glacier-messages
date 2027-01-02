@@ -6,4 +6,4 @@ After=dbus.socket lipstick.service
 [Service]
 Type=dbus
 BusName=org.nemomobile.qmlmessages
-ExecStart=/usr/bin/glacier-messages -p
+ExecStart=/usr/bin/sailjail -p glacier-messages.desktop /usr/bin/glacier-messages -p

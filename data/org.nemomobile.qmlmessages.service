@@ -1,4 +1,4 @@
 [D-BUS Service]
 Name=org.nemomobile.qmlmessages
-Exec=/usr/bin/glacier-messages -p
+Exec=/usr/bin/sailjail -p glacier-messages.desktop /usr/bin/glacier-messages -p
 
